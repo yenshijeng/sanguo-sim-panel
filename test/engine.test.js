@@ -1,0 +1,175 @@
+/* 引擎測試：node test/engine.test.js
+   在 vm 裡載入資料檔與 engine.js（不需要瀏覽器），跑創角、事件套用、研習、隱居、升遷、地圖、合戰。 */
+var fs = require('fs'), path = require('path'), vm = require('vm'), assert = require('assert');
+var root = path.join(__dirname, '..');
+var FILES = ['ranks', 'stats', 'origins', 'adv', 'timeline', 'map', 'wars', 'npcs', 'codex'].map(function (f) { return 'js/data/' + f + '.js'; }).concat(['js/engine.js']);
+function load(seed) {
+  var ctx = { console: console };
+  ctx.window = ctx;
+  /* 可重現的亂數 */
+  var x = seed || 1;
+  ctx.Math = Object.create(Math);
+  ctx.Math.random = function () { x = (x * 1103515245 + 12345) % 2147483648; return x / 2147483648; };
+  vm.createContext(ctx);
+  FILES.forEach(function (f) { vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx, { filename: f }); });
+  return ctx.XX;
+}
+var n = 0, fail = 0;
+function t(name, fn) { n++; try { fn(); } catch (e) { fail++; console.log('✗ ' + name + '\n  ' + (e && e.message)); } }
+
+var XX = load(7), E = XX.engine;
+function fresh(origin) {
+  var r = E.rollStats(origin || 'youxia');
+  var s = E.create({ name: '測試', gender: '男', origin: origin || 'youxia', stats: r.stats, pot: r.pot, trait: '無' }, 'c1');
+  return E.migrate(s);
+}
+
+t('創角：遊俠在涿縣、184 年正月、有初始人物', function () {
+  var s = fresh('youxia');
+  assert.strictEqual(s.time.year, 184); assert.strictEqual(s.time.month, 1);
+  assert.ok(/涿/.test(s.place)); assert.ok(s.npcs['秦三娘']);
+  assert.strictEqual(E.morale(s), 60);
+});
+t('年號：184 正月是光和七年，十二月改元中平', function () {
+  assert.ok(/^光和七年正月/.test(E.dateLabel(184, 1)));
+  assert.ok(/^中平元年十二月/.test(E.dateLabel(184, 12)));
+  assert.ok(/^建安元年/.test(E.dateLabel(196, 1)));
+});
+t('事件：錢與功績有每回合上限', function () {
+  var s = fresh();
+  var m0 = s.money;
+  E.apply(s, [{ type: 'money', n: 999999 }, { type: 'merit', n: 999 }]);
+  assert.strictEqual(s.money, m0 + E.cashCap(s));
+  assert.strictEqual(s.merit, E.meritCap(s));
+  assert.ok(/上限/.test(s.fix));
+});
+t('事件：lore「某事前提已破」把年表事件標成已破', function () {
+  var s = fresh();
+  E.apply(s, [{ type: 'lore', name: '長社火攻前提已破', text: '皇甫嵩已撤出潁川' }]);
+  assert.ok(s.world.broken.indexOf('t184d') >= 0);
+});
+t('事件：不認識的 type 略過', function () {
+  var s = fresh(); var r = E.apply(s, [{ type: 'xyz' }]); assert.strictEqual(r.skipped, 1);
+});
+t('研習：不超過天賦上限，時間前進', function () {
+  var s = fresh(); var k = '武力';
+  for (var i = 0; i < 10; i++) E.study(s, k, 12);
+  assert.ok(s.player.stats[k] <= s.player.pot[k]);
+  assert.ok(s.time.year >= 193);
+});
+t('隱居：扣家用、年齡增加', function () {
+  var s = fresh(); var a0 = s.life.age;
+  var r = E.seclude(s, 24, '統率');
+  assert.strictEqual(r.months, 24); assert.strictEqual(s.life.age, a0 + 2);
+});
+t('升遷：功績不夠時不能升', function () {
+  var s = fresh(); assert.strictEqual(E.promote(s), null);
+  s.merit = E.needMerit(s); var r = E.promote(s); assert.ok(r && typeof r.ok === 'boolean');
+});
+
+/* ---------- 地圖 ---------- */
+t('地圖：14 州、43 城、每城都走得到洛陽', function () {
+  assert.strictEqual(XX.ZHOU.length, 14);
+  assert.strictEqual(XX.CITIES.length, 43);
+  XX.ZHOU.forEach(function (z) { assert.ok(XX.CITIES.some(function (c) { return c.z === z; }), z + ' 沒有城'); });
+  XX.CITIES.forEach(function (c) { assert.ok(E.route(c.id, 'luoyang') > 0 || c.id === 'luoyang', c.n + ' 走不到洛陽'); });
+  XX.ROADS.forEach(function (r) { assert.ok(E.cityById(r[0]) && E.cityById(r[1]), '路連到不存在的城：' + r); });
+});
+t('地圖：劇情地名對到城', function () {
+  var cases = { '幽州涿郡涿縣': 'zhuo', '涿縣城門': 'zhuo', '潁川郡陽翟': 'xu', '冀州鉅鹿郡': 'julu', '冀州・廣宗前線': 'julu', '徐州東海郡朐縣': 'xiapi',
+    '汝南郡平輿': 'runan', '涼州金城郡': 'jincheng', '赤壁江面': 'jiangxia', '荊州': 'xiangyang', '某個不知名的山村': null };
+  Object.keys(cases).forEach(function (p) { var c = E.cityOf(p); assert.strictEqual(c ? c.id : null, cases[p], p); });
+});
+t('地圖：出身的起點都對得到城', function () {
+  XX.ORIGINS.forEach(function (o) { assert.ok(E.cityOf(o.place), o.name + '：' + o.place); });
+});
+t('地圖：雍州 194 年前算涼州', function () {
+  var s = fresh(), c = E.cityById('wuwei');
+  assert.strictEqual(E.zhouOf(c, s), '涼州');
+  s.time.year = 195; assert.strictEqual(E.zhouOf(c, s), '雍州');
+});
+t('地圖：勢力歸屬隨年月改變', function () {
+  assert.strictEqual(E.ownersAt(184, 1).julu, '漢');
+  assert.strictEqual(E.ownersAt(184, 3).julu, '黃巾');
+  assert.strictEqual(E.ownersAt(200, 1).xu, '曹操');
+  assert.strictEqual(E.ownersAt(221, 1).xu, '魏');
+  assert.strictEqual(E.ownersAt(230, 1).moling, '吳');
+  var own = E.ownersAt(234, 8);
+  XX.CITIES.forEach(function (c) { assert.ok(own[c.id], c.n + ' 沒有歸屬'); assert.ok(XX.OWNER_COLOR[own[c.id]], '沒有顏色：' + own[c.id]); });
+  for (var y = 184; y <= 234; y++) { var o = E.ownersAt(y, 6); Object.keys(o).forEach(function (k) { assert.ok(XX.OWNER_COLOR[o[k]], y + ' 沒有顏色：' + o[k]); }); }
+});
+t('大戰資料：都對得到年表與城', function () {
+  Object.keys(XX.WARS).forEach(function (id) {
+    assert.ok(XX.TIMELINE.some(function (e) { return e.id === id; }), id + ' 不在年表');
+    assert.ok(E.cityById(XX.WARS[id].city), id + ' 城不存在');
+    assert.ok(XX.TERRAINS.indexOf(XX.WARS[id].t) >= 0, id + ' 地形');
+  });
+});
+
+/* ---------- 合戰 ---------- */
+t('出征：沒兵不能打', function () { var s = fresh(); s.troops = 0; assert.strictEqual(E.battle(s, { foe: { name: '賊', n: 100, tong: 40, wu: 40 } }), null); });
+t('出征：自訂戰事會算傷亡、功績、士氣，時間過一個月', function () {
+  var s = fresh(); s.troops = 500; var m0 = s.time.month;
+  var r = E.battle(s, { foe: { name: '黃巾流寇', n: 500, tong: 40, wu: 45 }, t: '平原', tac: 'front' });
+  assert.ok(r && XX.TIMELINE && ['大勝', '小勝', '小敗', '大敗'].indexOf(r.grade) >= 0);
+  assert.strictEqual(s.troops, 500 - r.loss);
+  assert.ok(r.merit >= 0 && s.merit === r.merit);
+  assert.notStrictEqual(s.morale, 60);
+  assert.strictEqual(s.time.month, m0 + 1);
+});
+t('出征：勝算隨兵力與對手變化', function () {
+  var s = fresh(); s.troops = 1000;
+  var weak = E.battlePlan(s, { foe: { name: 'a', n: 300, tong: 35, wu: 40 } }).p;
+  var strong = E.battlePlan(s, { foe: { name: 'b', n: 3000, tong: 85, wu: 85 } }).p;
+  assert.ok(weak > 0.8 && strong < 0.2, weak + ' / ' + strong);
+});
+t('出征：地形與戰法有影響（堅守守城較強、衝陣看武力）', function () {
+  var s = fresh(); s.troops = 1000; var foe = { name: 'x', n: 1000, tong: 60, wu: 60 };
+  var hold = E.battlePlan(s, { foe: foe, t: '城池（守）', tac: 'hold' }).p, atk = E.battlePlan(s, { foe: foe, t: '城池（攻）', tac: 'front' }).p;
+  assert.ok(hold > atk);
+  s.player.stats['武力'] = 95; var c1 = E.battlePlan(s, { foe: foe, t: '平原', tac: 'charge' }).p;
+  s.player.stats['武力'] = 30; var c2 = E.battlePlan(s, { foe: foe, t: '平原', tac: 'charge' }).p;
+  assert.ok(c1 > c2);
+});
+t('出征：參加演義大戰後該事件前提已破，觸發時帶上大局結果', function () {
+  var s = fresh(); s.troops = 300; s.time.month = 4; s.place = '豫州潁川長社';
+  var open = E.warsOpen(s); assert.ok(open.some(function (w) { return w.id === 't184d' && w.near; }), JSON.stringify(open.map(function (w) { return w.id; })));
+  var r = E.battle(s, { war: 't184d', side: 0, tac: 'raid' });
+  assert.ok(r.war && r.war.name === '長社火攻');
+  assert.ok(E.isBroken(s, { id: 't184d' }));
+  E.advance(s, 'month', 2);
+  var line = s.world.news.filter(function (x) { return /長社火攻/.test(x); })[0];
+  assert.ok(line && /前提「/.test(line) && /大局/.test(line), line);
+});
+t('出征：大戰不在時間窗內就不能參加', function () {
+  var s = fresh(); s.troops = 300;
+  assert.ok(!E.warsOpen(s).some(function (w) { return w.id === 't200d'; }));
+});
+t('出征：統計 2000 場，大致合理（同等兵力勝率約一半、大敗會受傷）', function () {
+  var X = load(99).engine, wins = 0, dead = 0, hurt = 0;
+  for (var i = 0; i < 2000; i++) {
+    var r0 = X.rollStats('youxia'), s = X.migrate(X.create({ name: 'a', gender: '男', origin: 'youxia', stats: r0.stats, pot: r0.pot, trait: '無' }, 'c'));
+    s.player.stats['統率'] = 60; s.player.stats['武力'] = 60; s.troops = 1000;
+    var r = X.battle(s, { foe: { name: 'x', n: 1000, tong: 60, wu: 60 }, t: '平原', tac: 'front' });
+    if (r.win) wins++; if (r.died) dead++; if (r.hurt) hurt++;
+  }
+  assert.ok(wins > 800 && wins < 1200, 'wins ' + wins);
+  assert.ok(hurt > 200 && hurt < 900, 'hurt ' + hurt);
+  assert.strictEqual(dead, 0);
+});
+t('出征：小規模剿賊的功績打折，不會兩仗就升官', function () {
+  var X = load(5).engine, tot = 0;
+  for (var i = 0; i < 200; i++) {
+    var r0 = X.rollStats('youxia'), s = X.migrate(X.create({ name: 'a', gender: '男', origin: 'youxia', stats: r0.stats, pot: r0.pot, trait: '無' }, 'c'));
+    s.rank = 2; s.troops = 34;
+    tot += X.battle(s, { foe: { name: 'x', n: 34, tong: 35, wu: 40 }, t: '平原', tac: 'front' }).merit;
+  }
+  assert.ok(tot / 200 < 10, 'avg ' + tot / 200);
+});
+t('送 AI 的狀態帶士氣、所在城、合戰規則', function () {
+  var s = fresh(); var o = E.compact(s);
+  assert.ok(/士氣60/.test(o['兵力'])); assert.ok(/涿/.test(o['所在城'])); assert.ok(/【出征】/.test(o['合戰規則']));
+});
+
+console.log((n - fail) + '/' + n + ' 通過');
+process.exit(fail ? 1 : 0);

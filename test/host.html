@@ -1,0 +1,42 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>假 LunaTalk 聊天頁（三國立志傳載入器測試）</title>
+<style>body{font:14px sans-serif;margin:0}#chat{padding:10px;height:70vh;overflow:auto}.message-item{border:1px solid #ccc;margin:4px;padding:4px}.is-user{background:#eef}</style></head>
+<body>
+<!-- 用法：開本機伺服器（python -m http.server 8765），瀏覽 http://localhost:8765/test/host.html?roleId=test-role
+     載入器照正式版原始碼，只把面板網址換成本機。window.SENT 記錄送出的訊息（含 [[SZS]] 狀態）。 -->
+<div id="chat">
+  <div class="message-item is-ai"><div class="message-bubble"><p>中平元年前夕，黃巾將起。你的一生，從今天開始。</p></div></div>
+</div>
+<textarea class="uni-textarea-textarea"></textarea><button data-lt="send">送出</button>
+<script>
+var cbs = {}, bs = null, nrep = 0;
+window.luna = { beforeSend: function (f) { bs = f; }, on: function (n, f) { (cbs[n] = cbs[n] || []).push(f); } };
+window.SENT = [];
+/* 依標籤回不同的事件：開局給地點與外貌；出征不送數值（面板已算好）；其他回合送一點錢與好感 */
+function events(t) {
+  if (/^【開局】/.test(t)) return [{ type: 'go', place: '幽州涿郡涿縣' }, { type: 'me', look: 'young han man, topknot', zh: '束髮布衣的青年' },
+    { type: 'npc', name: '劉備', who: '賣草鞋的同鄉', age: 23, sex: '男', where: '涿縣', look: 'han man with long arms' }];
+  if (/^【出征】/.test(t)) return [{ type: 'npc', name: '程遠志', who: '黃巾渠帥', where: '涿郡' }];
+  return [{ type: 'money', n: 200, why: '幫人寫信' }, { type: 'favor', name: '劉備', n: 2 }, { type: 'troops', n: 120, why: '鄉勇來投' }];
+}
+document.querySelector('[data-lt="send"]').onclick = function () {
+  var ta = document.querySelector('textarea'), t = ta.value; if (!t) return;
+  if (bs) t = bs(t); window.SENT.push(t); ta.value = '';
+  var u = document.createElement('div'); u.className = 'message-item is-user'; u.innerHTML = '<div class="message-bubble"></div>'; u.firstChild.textContent = t; document.getElementById('chat').appendChild(u);
+  setTimeout(function () {
+    var a = document.createElement('div'); a.className = 'message-item is-ai';
+    a.innerHTML = '<div class="message-bubble"><p>光和七年正月・涿縣｜晴</p><p>（假回覆第' + (++nrep) + '則）城門口人聲鼎沸。</p><p>【劉備】「這位兄台，也是來投軍的？」</p><div class="sz-ev" style="display:none"></div></div>';
+    a.querySelector('.sz-ev').textContent = JSON.stringify({ protocol: 'lizhi/v1', events: events(t) });
+    document.getElementById('chat').appendChild(a);
+    (cbs['message:done'] || []).forEach(function (f) { f(); });
+  }, 800);
+};
+/* 載入正式載入器，面板網址改成本機 */
+fetch('../loader/loader.js?_=' + Date.now()).then(function (r) { return r.text(); }).then(function (code) {
+  var local = location.origin + '/';
+  code = code.split('https://yenshijeng.github.io/sanguo-sim-panel/').join(local);
+  if (code.indexOf(local) < 0) throw new Error('換不到面板網址');
+  window.__szNet = { id: 'conv-A', vue: '' };
+  (0, eval)(code);
+});
+</script>
+</body></html>

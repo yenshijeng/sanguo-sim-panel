@@ -68,9 +68,9 @@ t('升遷：功績不夠時不能升', function () {
 });
 
 /* ---------- 地圖 ---------- */
-t('地圖：14 州、43 城、每城都走得到洛陽', function () {
+t('地圖：14 州、44 城、每城都走得到洛陽', function () {
   assert.strictEqual(XX.ZHOU.length, 14);
-  assert.strictEqual(XX.CITIES.length, 43);
+  assert.strictEqual(XX.CITIES.length, 44);
   XX.ZHOU.forEach(function (z) { assert.ok(XX.CITIES.some(function (c) { return c.z === z; }), z + ' 沒有城'); });
   XX.CITIES.forEach(function (c) { assert.ok(E.route(c.id, 'luoyang') > 0 || c.id === 'luoyang', c.n + ' 走不到洛陽'); });
   XX.ROADS.forEach(function (r) { assert.ok(E.cityById(r[0]) && E.cityById(r[1]), '路連到不存在的城：' + r); });
@@ -83,10 +83,13 @@ t('地圖：劇情地名對到城', function () {
 t('地圖：出身的起點都對得到城', function () {
   XX.ORIGINS.forEach(function (o) { assert.ok(E.cityOf(o.place), o.name + '：' + o.place); });
 });
-t('地圖：雍州 194 年前算涼州', function () {
-  var s = fresh(), c = E.cityById('wuwei');
-  assert.strictEqual(E.zhouOf(c, s), '涼州');
+t('地圖：雍州＝關中三輔，194 年前算司隸；河西屬涼州', function () {
+  var s = fresh(), c = E.cityById('changan');
+  assert.strictEqual(E.zhouOf(c, s), '司隸');
   s.time.year = 195; assert.strictEqual(E.zhouOf(c, s), '雍州');
+  assert.strictEqual(E.zhouOf(E.cityById('wuwei'), s), '涼州');
+  assert.strictEqual(E.cityOf('雍州五丈原').id, 'chencang');
+  assert.strictEqual(E.cityOf('雍州').id, 'changan');
 });
 t('地圖：勢力歸屬隨年月改變', function () {
   assert.strictEqual(E.ownersAt(184, 1).julu, '漢');

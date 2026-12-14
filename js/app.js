@@ -1468,7 +1468,7 @@
       modal('<h3>🗺 天下（' + esc(S ? E.dateLabel(S.time.year, S.time.month) : '184') + '）</h3>' +
         (here ? '' : '<p class="small">你目前的位置「' + esc(S ? S.place || '未定' : '') + '」對不上地圖上的城，路程無法計算。</p>') + '<div class="mapw">' + svg + '</div>' +
         '<div class="legend">' + leg + '</div>' + info +
-        '<p class="small">十四州四十三城示意圖。勢力歸屬照演義大致排定' + (broke ? '；你已改變過演義大事，實際局勢以劇情為準' : '') + '。點城看路程；第一階段只能看，不能經營。</p>');
+        '<p class="small">十四州四十四城示意圖。勢力歸屬照演義大致排定' + (broke ? '；你已改變過演義大事，實際局勢以劇情為準' : '') + '。點城看路程；第一階段只能看，不能經營。</p>');
       var mw = document.querySelector('.mapw'), fc = E.cityById(sel);
       if (mw && fc && mw.scrollWidth > mw.clientWidth) mw.scrollLeft = fc.x / W * mw.scrollWidth - mw.clientWidth / 2;
       $('mBody').onclick = function (e) {

@@ -1,14 +1,14 @@
-/* 十四州、四十三城（第一階段：看地圖、算路程、合戰地形；勢力歸屬只顯示，不能操作）
-   十四州＝東漢十三州（含司隸）＋興平元年（194）從涼州分出的雍州（河西）。194 年以前，雍州諸城標為涼州。
+/* 十四州、四十四城（第一階段：看地圖、算路程、合戰地形；勢力歸屬只顯示，不能操作）
+   十四州＝東漢十三州（含司隸）＋雍州（關中三輔，與世界書 102 一致）。興平元年（194）以前，三輔屬司隸，雍州諸城標為司隸。
    城：id、名稱、郡、州、示意圖座標（660×570，依地理方位手排，不照比例）、地形、地名比對用的別名（劇情裡的地點寫到這些字就算在這座城）。 */
 window.XX = window.XX || {};
 XX.ZHOU = ['司隸', '豫州', '兗州', '徐州', '青州', '冀州', '幽州', '并州', '涼州', '雍州', '荊州', '揚州', '益州', '交州'];
 XX.YONG_FROM = 194 * 12 + 1;   /* 雍州設立：興平元年 */
 XX.TERRAINS = ['平原', '山地', '水澤', '城池（攻）', '城池（守）', '關隘'];
 XX.CITIES = [
-  /* 司隸 */
+  /* 司隸（長安、陳倉 194 年起屬雍州） */
   { id: 'luoyang',  n: '洛陽', jun: '河南尹', z: '司隸', x: 350, y: 235, t: '平原', a: ['洛陽', '雒陽', '河南尹', '虎牢', '汜水', '偃師', '孟津'] },
-  { id: 'changan',  n: '長安', jun: '京兆', z: '司隸', x: 240, y: 240, t: '平原', a: ['長安', '京兆', '三輔', '扶風', '馮翊', '美陽', '五丈原', '郿塢', '郿縣', '陳倉'] },
+  { id: 'changan',  n: '長安', jun: '京兆', z: '雍州', x: 240, y: 240, t: '平原', a: ['長安', '京兆', '三輔', '關中', '馮翊', '霸上', '藍田'], zOld: '司隸' },
   { id: 'hongnong', n: '弘農', jun: '弘農', z: '司隸', x: 295, y: 230, t: '關隘', a: ['弘農', '潼關', '函谷', '澠池', '華陰', '安邑', '河東'] },
   { id: 'henei',    n: '河內', jun: '河內', z: '司隸', x: 350, y: 185, t: '平原', a: ['河內', '懷縣', '溫縣', '野王', '朝歌'] },
   /* 豫州 */
@@ -42,9 +42,10 @@ XX.CITIES = [
   { id: 'jincheng', n: '金城', jun: '金城', z: '涼州', x: 105, y: 175, t: '山地', a: ['金城', '允吾', '枹罕', '隴西', '狄道', '湟中'] },
   { id: 'tianshui', n: '冀縣', jun: '漢陽', z: '涼州', x: 160, y: 220, t: '山地', a: ['冀縣', '冀城', '漢陽', '天水', '街亭', '隴山', '祁山', '上邽'] },
   { id: 'anding',   n: '臨涇', jun: '安定', z: '涼州', x: 200, y: 160, t: '山地', a: ['臨涇', '安定', '北地'] },
-  /* 雍州（194 起） */
-  { id: 'wuwei',    n: '姑臧', jun: '武威', z: '雍州', x: 90, y: 110, t: '平原', a: ['姑臧', '武威', '張掖'], zOld: '涼州' },
-  { id: 'dunhuang', n: '敦煌', jun: '敦煌', z: '雍州', x: 30, y: 60, t: '平原', a: ['敦煌', '酒泉', '玉門', '陽關', '西域'], zOld: '涼州' },
+  /* 雍州（關中三輔，194 起） */
+  { id: 'chencang', n: '陳倉', jun: '右扶風', z: '雍州', x: 190, y: 262, t: '山地', a: ['陳倉', '扶風', '美陽', '五丈原', '郿塢', '郿縣', '散關', '渭南'], zOld: '司隸' },
+  { id: 'wuwei',    n: '姑臧', jun: '武威', z: '涼州', x: 90, y: 110, t: '平原', a: ['姑臧', '武威', '張掖'] },
+  { id: 'dunhuang', n: '敦煌', jun: '敦煌', z: '涼州', x: 30, y: 60, t: '平原', a: ['敦煌', '酒泉', '玉門', '陽關', '西域'] },
   /* 荊州 */
   { id: 'wan',      n: '宛', jun: '南陽', z: '荊州', x: 330, y: 305, t: '平原', a: ['宛城', '宛縣', '南陽', '新野', '博望', '魯陽', '育水'] },
   { id: 'xiangyang', n: '襄陽', jun: '南郡', z: '荊州', x: 320, y: 355, t: '水澤', a: ['襄陽', '樊城', '峴山', '隆中', '襄樊', '漢水'] },
@@ -67,12 +68,12 @@ XX.CITIES = [
 /* 州名只對得上州時，當作在州治 */
 XX.ZHOU_SEAT = {
   '司隸': 'luoyang', '豫州': 'xu', '兗州': 'puyang', '徐州': 'xiapi', '青州': 'linzi', '冀州': 'ye', '幽州': 'ji',
-  '并州': 'jinyang', '涼州': 'tianshui', '雍州': 'wuwei', '荊州': 'xiangyang', '揚州': 'shouchun', '益州': 'chengdu', '交州': 'nanhai'
+  '并州': 'jinyang', '涼州': 'tianshui', '雍州': 'changan', '荊州': 'xiangyang', '揚州': 'shouchun', '益州': 'chengdu', '交州': 'nanhai'
 };
 /* 路程（月）：相鄰兩城走一趟要幾個月。沒列的兩城之間走最短的路 */
 XX.ROADS = [
   ['luoyang', 'hongnong', 1], ['luoyang', 'henei', 1], ['luoyang', 'xu', 1], ['luoyang', 'chenliu', 1], ['luoyang', 'wan', 2],
-  ['changan', 'hongnong', 1], ['changan', 'anding', 2], ['changan', 'tianshui', 2], ['changan', 'hanzhong', 2],
+  ['changan', 'hongnong', 1], ['changan', 'chencang', 1], ['chencang', 'tianshui', 1], ['chencang', 'hanzhong', 2], ['changan', 'anding', 2], ['changan', 'tianshui', 2], ['changan', 'hanzhong', 2],
   ['henei', 'ye', 1], ['henei', 'shangdang', 1], ['henei', 'puyang', 1],
   ['xu', 'chenliu', 1], ['xu', 'runan', 1], ['xu', 'qiao', 1], ['xu', 'wan', 1],
   ['runan', 'qiao', 1], ['runan', 'shouchun', 1], ['runan', 'wan', 1], ['runan', 'jiangxia', 2],
@@ -105,13 +106,13 @@ XX.OWNERS = [
   [184, 6, { xu: '漢', runan: '漢' }],
   [184, 11, { julu: '漢', jincheng: '韓遂' }],
   [185, 1, { wan: '漢', anding: '韓遂' }],
-  [189, 9, { luoyang: '董卓', changan: '董卓', hongnong: '董卓' }],
+  [189, 9, { luoyang: '董卓', changan: '董卓', chencang: '董卓', hongnong: '董卓' }],
   [190, 1, { nanpi: '袁紹', chenliu: '曹操', wan: '袁術', changsha: '孫堅', beiping: '公孫瓚', xiangyang: '劉表', jiangling: '劉表', jiangxia: '劉表', chengdu: '劉焉', jiangzhou: '劉焉', shangdang: '張楊', beihai: '孔融' }],
   [190, 2, { luoyang: '荒廢' }],
   [191, 1, { hanzhong: '張魯' }],
   [191, 7, { ye: '袁紹', julu: '袁紹', zhongshan: '袁紹' }],
   [192, 1, { changsha: '劉表' }],
-  [192, 4, { changan: '李傕', hongnong: '李傕', chenliu: '曹操', puyang: '曹操', shanyang: '曹操', qiao: '曹操' }],
+  [192, 4, { changan: '李傕', chencang: '李傕', hongnong: '李傕', chenliu: '曹操', puyang: '曹操', shanyang: '曹操', qiao: '曹操' }],
   [193, 3, { shouchun: '袁術', runan: '袁術' }],
   [193, 10, { ji: '公孫瓚', zhuo: '公孫瓚' }],
   [194, 5, { puyang: '呂布', chenliu: '呂布' }],
@@ -122,11 +123,11 @@ XX.OWNERS = [
   [196, 6, { xiapi: '呂布', pengcheng: '呂布' }],
   [196, 9, { xu: '曹操', luoyang: '曹操', linzi: '袁紹', beihai: '袁紹' }],
   [197, 1, { wan: '張繡', jinyang: '袁紹' }],
-  [198, 4, { changan: '漢', hongnong: '曹操', xiaopei: '呂布' }],
+  [198, 4, { changan: '漢', chencang: '漢', hongnong: '曹操', xiaopei: '呂布' }],
   [198, 12, { xiapi: '曹操', pengcheng: '曹操', xiaopei: '曹操' }],
   [199, 3, { ji: '袁紹', zhuo: '袁紹', beiping: '袁紹', henei: '曹操', shangdang: '袁紹' }],
   [199, 6, { shouchun: '曹操', runan: '曹操', chaisang: '孫策' }],
-  [199, 11, { wan: '曹操', changan: '馬騰', anding: '馬騰', tianshui: '馬騰' }],
+  [199, 11, { wan: '曹操', changan: '馬騰', chencang: '馬騰', anding: '馬騰', tianshui: '馬騰' }],
   [200, 4, { moling: '孫權', wu: '孫權', chaisang: '孫權' }],
   [204, 8, { ye: '曹操', julu: '曹操', zhongshan: '曹操' }],
   [205, 1, { nanpi: '曹操', linzi: '曹操', beihai: '曹操' }],
@@ -136,7 +137,7 @@ XX.OWNERS = [
   [209, 6, { changsha: '劉備', jiangxia: '孫權' }],
   [209, 12, { jiangling: '孫權' }],
   [210, 6, { nanhai: '孫權', jiaozhi: '士燮' }],
-  [211, 9, { changan: '曹操', anding: '曹操', hongnong: '曹操' }],
+  [211, 9, { changan: '曹操', chencang: '曹操', anding: '曹操', hongnong: '曹操' }],
   [211, 12, { jiangling: '劉備' }],
   [213, 9, { tianshui: '曹操', jincheng: '曹操' }],
   [214, 5, { chengdu: '劉備', jiangzhou: '劉備' }],

@@ -1,0 +1,30 @@
+[
+  {
+    "id": "sz-panel",
+    "name": "三國立志傳面板載入器",
+    "find": "[[SZ_PANEL]]",
+    "replace": "<span hidden></span><img src=\"data:,\" alt=\"\" style=\"display:none\" onerror=\"this.onerror=null;window.SZ_LOADER=1;if(!window.SZS&&!document.getElementById('sz-ld')){var s=document.createElement('script');s.id='sz-ld';s.src='https://yenshijeng.github.io/sanguo-sim-panel/loader/loader.js?v='+Math.floor(Date.now()/600000);s.onload=function(){s.remove()};s.onerror=function(){s.remove()};document.head.appendChild(s)}\">",
+    "enabled": true
+  },
+  {
+    "id": "sz-state",
+    "name": "面板狀態摺疊",
+    "find": "/\\[\\[SZS\\]\\][\\s\\S]*?\\[\\[\\/SZS\\]\\]/g",
+    "replace": "🧭 已附面板狀態",
+    "enabled": true
+  },
+  {
+    "id": "sz-tail",
+    "name": "隱藏面板提醒句",
+    "find": "/（以上是面板狀態[\\s\\S]*?）/g",
+    "replace": "",
+    "enabled": true
+  },
+  {
+    "id": "sz-ev",
+    "name": "藏起 AI 的 szs 事件區塊",
+    "find": "/```szs\\s*([\\s\\S]*?)```/g",
+    "replace": "<div class=\"sz-ev\" style=\"display:none\">$1</div>",
+    "enabled": true
+  }
+]

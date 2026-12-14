@@ -1,0 +1,160 @@
+(function(){
+/* 三國立志傳面板 載入器（由修仙面板 v0.8 改寫：協定 lizhi/v1、[[SZS]]、```szs、window.SZS、sz.* 儲存鍵，可與修仙卡同頁共存）。原註解： v0.8：v0.8 往上捲動看舊劇情時不再重套舊回覆的事件：只收最後兩個回合（最後一則玩家訊息之後、以及它前一則）的 AI 回覆，畫面不在對話底部時不收事件、不做回溯偵測。v0.7：v0.7 雲端存檔：通報對話時帶卡片 roleId 與同步碼（頁面另存 xx.cloud.code，沒有就沿用萬界的 sim.cloud.code）。v0.6：v0.6 回溯／重說／改寫偵測（共用模組 LTRewind 的宿主端）：事件帶 pu、每秒回報訊息指紋清單 tl。v0.5：v0.5 載入 lt-model.js，面板頂欄可直接換 AI 模型（代點平台的選模型頁，選模型頁期間暫停掃描對話）。v0.3：改放 GitHub Pages，由版面規則的小片段載入；v0.3 存檔備份、對話 ID 黏著、載入失敗說明、站內換卡重載。v0.2：從異世界迷宮載入器 v1.3 分支；v0.2 同一對話重新開始時只看最後一則開場白之後 */
+if(window.SZS)return;
+var URL_='https://yenshijeng.github.io/sanguo-sim-panel/',SEEN='sz.embed.seen.v1',UIK='sz.embed.ui.v1',OPN='[['+'SZS]]',CLS='[['+'/SZS]]',TAILK='（以上是'+'面板狀態';
+function lg(k){try{return localStorage.getItem(k)}catch(e){return null}}
+function ls(k,v){try{localStorage.setItem(k,v)}catch(e){}}
+/* 存檔備份（面板的儲存空間被瀏覽器封鎖時用）：依對話 ID 存，最多 12 個，滿了丟最舊的 */
+var BAK='sz.bak.v1';function bakAll(){try{return JSON.parse(lg(BAK)||'{}')||{}}catch(e){return {}}}
+function bakGet(id){var a=bakAll(),b=id&&a[id];return b&&b.code||''}
+function bakPut(id,code){if(!id)return;var a=bakAll();if(!code){if(a[id]){delete a[id];try{localStorage.setItem(BAK,JSON.stringify(a))}catch(e){}}return}a[id]={at:Date.now(),code:code};var ks=Object.keys(a).sort(function(x,y){return a[y].at-a[x].at});while(ks.length>12)delete a[ks.pop()];
+for(var n=0;n<12;n++){try{localStorage.setItem(BAK,JSON.stringify(a));return}catch(e){ks=Object.keys(a).sort(function(x,y){return a[y].at-a[x].at});if(ks.length<=1)return;delete a[ks.pop()]}}}
+function djb(s){var h=5381;for(var i=0;i<s.length;i++)h=((h<<5)+h+s.charCodeAt(i))>>>0;return h}
+var waiting=false,wStart=0,gseen=0,ROLE=new window.URL(location.href).searchParams.get('roleId'),L0=window.luna,timer=null,gone=false,away=false,seen={},order=[],open=lg(UIK)!=='min',frame=null,root=null,histSig='',ready=false,wait={},armed=null;
+try{order=JSON.parse(lg(SEEN)||'[]')}catch(e){order=[]}
+order.forEach(function(k){seen[k]=1});
+function mark(k){if(seen[k])return;seen[k]=1;order.push(k);if(order.length>300)delete seen[order.shift()];ls(SEEN,JSON.stringify(order))}
+var CSS='#sz-root{position:fixed;z-index:9999;left:0;top:0;width:100%;height:100%;background:#12161a;overflow:hidden}'+
+'#sz-root *{box-sizing:border-box}#sz-root.sz-min{width:auto;height:auto;left:auto;right:10px;top:auto;bottom:120px;background:none;overflow:visible}'+
+'#sz-root iframe{display:block;width:100%;height:100%;border:0;background:#12161a}'+
+'.sz-fab{min-width:58px;height:58px;padding:0 6px;border-radius:29px;background:#1a2026;border:2px solid #d8b46a;color:#d8b46a;font-size:22px;cursor:pointer;line-height:1}.sz-fab small{display:block;font-size:10px;color:#e6e1d6}'+
+'.sz-fab.sz-spin{animation:szp 1.1s ease-in-out infinite}@keyframes szp{0%,100%{box-shadow:0 0 0 0 rgba(216,180,106,.7)}50%{box-shadow:0 0 0 10px rgba(216,180,106,0)}}'+
+'.sz-fail{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%);width:min(320px,86vw);background:#1a2026;border:1px solid #d8b46a;border-radius:10px;padding:14px;color:#e6e1d6;font:14px/1.6 system-ui,sans-serif;text-align:center}.sz-fail button{margin:8px 4px 0;background:#12161a;border:1px solid #d8b46a;color:#d8b46a;border-radius:8px;padding:6px 14px;font-size:14px;cursor:pointer}'+
+'@media (max-width:700px){#sz-root.sz-min{bottom:calc(90px + env(safe-area-inset-bottom,0px))}}';
+function inputEl(){var a=[].slice.call(document.querySelectorAll('textarea.uni-textarea-textarea'));return a.filter(function(el){return el.offsetParent!==null||el.getClientRects().length>0})[0]||a[0]||null}
+function ui(){if(!root)return;root.className=open?'':'sz-min';
+if(frame)frame.style.display=open?'block':'none';
+var fab=root.querySelector('.sz-fab'),sec=waiting?Math.floor((Date.now()-wStart)/1000):0;
+if(fab){fab.style.display=open?'none':'block';fab.className='sz-fab'+(waiting?' sz-spin':'');fab.innerHTML=waiting?'⏳<small>'+sec+'s</small>':'⚔<small>面板</small>'}}
+function wOn(){if(waiting)return;waiting=true;wStart=Date.now();ui();send({t:'busy',on:true})}
+function wOff(){if(!waiting)return;waiting=false;ui();send({t:'busy',on:false});setTimeout(histScan,200)}
+function setOpen(v){open=v;ls(UIK,v?'open':'min');ui();if(v)watch()}
+/* 面板頁載不出來（例如網路擋住 github.io）時，不讓玩家卡在一片空白：顯示說明＋回聊天 */
+var wdT=0,failEl=null;function watch(){clearTimeout(wdT);if(ready)return;wdT=setTimeout(function(){if(ready||!open||!root)return;
+if(!failEl){failEl=document.createElement('div');failEl.className='sz-fail';failEl.innerHTML='面板載入不出來。<br>可能是網路連不到 github.io（面板放在那裡），或連線較慢。<br><button data-f="retry">重試</button><button data-f="back">回聊天</button>';root.appendChild(failEl)}
+failEl.style.display='block'},12000)}
+function failHide(){clearTimeout(wdT);if(failEl)failEl.style.display='none'}
+function send(m){try{frame.contentWindow.postMessage(Object.assign({lt:1},m),'*')}catch(e){}}
+function fill(text,go,keep,safe){var ta=inputEl();
+if(ta&&safe&&String(ta.value||'').trim()&&ta.value!==text)return '輸入框已有草稿，請先送出或清掉草稿再試';
+if(!ta){try{navigator.clipboard.writeText(text)}catch(e){}return '找不到聊天輸入框，已改為複製到剪貼簿，請按「回聊天」自行貼上'}
+Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(ta,text);
+ta.dispatchEvent(new Event('input',{bubbles:true}));
+if(go){var clk=function(){var b=document.querySelector('[data-lt="send"]');if(b)b.click()};setTimeout(function(){clk();setTimeout(function(){try{if(ta.isConnected&&ta.value===text){clk();setTimeout(function(){try{if(ta.isConnected&&ta.value===text)send({t:'fillres',s:'沒有自動送出，內容已在聊天輸入框，請按「回聊天」後送出'})}catch(e){}},1200)}}catch(e){}},1200)},150);if(!keep)setOpen(false);return '已送出'}
+if(!keep)setOpen(false);return '已填入輸入框，請按送出'}
+/* AI 事件區塊 */
+var RX=/"protocol"\s*:\s*"lizhi\/v1"/;
+function mpage(){return !!(window.LTModel&&LTModel.busyPage())||location.pathname.indexOf('modelSelect')>=0}
+function evNode(m){var a=[].slice.call(m.querySelectorAll('pre code,.sz-ev'));for(var i=0;i<a.length;i++){var c=a[i],t=c.textContent||'';if(t.indexOf(OPN)>=0)continue;if(RX.test(t)||((' '+(c.className||'')+' ').indexOf(' language-szs ')>=0&&/"type"\s*:/.test(t)))return c}return null}
+function evKey(c,mm){var t=c.textContent||'',hd=mm?(mm.textContent||'').replace(/\s+/g,'').slice(0,160):'';return djb(t)+':'+t.length+':'+djb(hd)}
+/* 回溯偵測（LTRewind）：玩家訊息指紋、AI 回覆接在哪句玩家訊息後面 */
+function nrm(t){return String(t||'').replace(/\s+/g,'').slice(0,200)}
+function uFp(m){return 'u'+djb(nrm(userText(m)))}
+function puOf(mm,all){var i=all.indexOf(mm);if(i<0)return '';var j=i-1;while(j>=0&&!isUser(all[j]))j--;if(j<0)return '';var p=j-1;while(p>=0&&isUser(all[p]))p--;var ph=p>=0?(all[p].textContent||'').replace(/\s+/g,'').slice(0,160):'';return String(djb(nrm(userText(all[j]))+'|'+ph))}
+/* 畫面是否停在對話底部附近（往上捲看舊劇情時，平台會補載舊訊息、也可能卸掉底部訊息，這時不收事件、不判斷回溯） */
+function atEnd(){var a=allMsgs(),m=a[a.length-1];if(!m)return true;var e=m.parentElement,d;while(e&&e!==document.body&&e!==document.documentElement){var o=getComputedStyle(e).overflowY;if((o==='auto'||o==='scroll')&&e.scrollHeight>e.clientHeight+20)return e.scrollHeight-e.scrollTop-e.clientHeight<Math.max(1200,e.clientHeight*2);e=e.parentElement}
+d=document.scrollingElement||document.documentElement;if(d&&d.scrollHeight>d.clientHeight+20)return d.scrollHeight-d.scrollTop-d.clientHeight<Math.max(1200,d.clientHeight*2);return true}
+/* 可以收事件的 AI 回覆：倒數第二則玩家訊息之後的（最新一回合，加上前一回合以免玩家很快送出下一句而漏收） */
+function evFrom(all){var n=0;for(var j=all.length-1;j>=0;j--){if(isUser(all[j])&&++n===2)return j}return -1}
+function scan(){if(!ready||mpage()||!atEnd())return;
+var nodes=[].slice.call(document.querySelectorAll('pre code,.sz-ev')).filter(function(c){return !root.contains(c)});
+var w=welc(),W=w.el,F=evFrom(w.all);
+nodes.forEach(function(c){var t=c.textContent||'';if(t.indexOf(OPN)>=0)return;if(!RX.test(t)&&!((' '+(c.className||'')+' ').indexOf(' language-szs ')>=0&&/"type"\s*:/.test(t)))return;
+var mm=c.closest('.message-item,[data-lt="message"]');if(mm&&isUser(mm))return;if(mm&&before(mm,W))return;if(mm&&w.all.indexOf(mm)<=F)return;
+var k=evKey(c,mm);if(seen[k]||wait[k])return;wait[k]=1;send({t:'events',id:k,text:t,pu:mm?puOf(mm,w.all):''})})}
+var tlSig='',tlN=0,tlSent='',cvId='';function tlScan(){if(!ready||mpage()||waiting||!atEnd())return;var w=welc(),all=(w.i>0?w.all.slice(w.i):w.all).slice(-60),list=[];
+all.forEach(function(m){if(isUser(m)){var t=userText(m);if(t)list.push(uFp(m))}else{var c=evNode(m);if(c)list.push(evKey(c,m))}});
+if(!list.length)return;var sig=cvId+'|'+list.join(',');if(sig!==tlSig){tlSig=sig;tlN=0;return}if(++tlN<3||sig===tlSent)return;tlSent=sig;send({t:'tl',conv:cvId,list:list})}
+function loreAdd(A,t){var keys=(A.lk||[]).slice(),pool=A.pool||[];if(!pool.length)return{obj:A.obj,keys:keys};var x=String(t||'').replace(/[​\s]/g,''),hit=pool.filter(function(e){return (e.a||[]).some(function(k){return k&&k.length>=2&&x.indexOf(k)>=0})}).slice(0,A.mx||6);if(!hit.length)return{obj:A.obj,keys:keys};
+var o=JSON.parse(JSON.stringify(A.obj));hit.forEach(function(e){if(!Array.isArray(o[e.c]))o[e.c]=[];o[e.c].push(e.l);keys.push(e.k)});return{obj:o,keys:keys}}
+function blkTxt(el){var c=el.cloneNode(true);[].forEach.call(c.querySelectorAll('br'),function(b){b.replaceWith('\n')});return (c.textContent||'').replace(/\n{3,}/g,'\n\n').trim()}
+function isDlg(t){var m0=t.match(/^[「『][^」』]*[」』]/);return (!!m0&&m0[0].length===t.length)||/^[^\s：:「」]{1,10}[：:]\s*[「『]/.test(t)}
+function parseMsg(item){var rt=item.querySelector('.message-bubble')||item,out=[];
+var els=rt.querySelectorAll('p,hc-btn,hc-collapse,.hc-hr,li');
+[].forEach.call(els,function(el){var tg=el.tagName;
+if(el.closest('pre,.sz-ev,hc-form,.action-buttons,.message-actions,.thinking-panel,#sz-root'))return;
+if(tg!=='HC-COLLAPSE'&&el.closest('hc-collapse'))return;
+if(tg!=='HC-BTN'&&el.closest('hc-btn'))return;
+if(tg==='HC-BTN'){var t=blkTxt(el);if(t)out.push({k:'btn',s:(el.getAttribute('send')||t),t:t});return}
+if(tg==='HC-COLLAPSE'){out.push({k:'col',h:el.getAttribute('title')||'',t:blkTxt(el)});return}
+if(el.classList.contains('hc-hr')){out.push({k:'hr'});return}
+if(el.classList.contains('hc-h1'))return;
+var t2=blkTxt(el);if(!t2)return;
+var c=el.classList,k=c.contains('hc-st')?'st':c.contains('hc-d')?'d':c.contains('hc-p')?'p':isDlg(t2)?'d':'p';out.push({k:k,t:t2})});
+if(!out.length){var tx=(rt.innerText||'').trim();if(tx)tx.split(/\n+/).forEach(function(l){l=l.trim();if(l)out.push({k:isDlg(l)?'d':'p',t:l})})}
+return out}
+function vis(a){var on=a.some(function(e){return e.getClientRects().length>0});return on?a.filter(function(e){return e.getClientRects().length>0}):a}
+function msgs(sel){return vis([].slice.call(document.querySelectorAll(sel)).filter(function(m){return !root.contains(m)}))}
+function isUser(m){return m.classList.contains('is-user')||m.getAttribute('data-lt-role')==='user'}
+/* 開場白：同一對話裡重新開始時，舊的一輪留在畫面上，只取最後一則開場白之後；run 是開場白前一則訊息的雜湊，沒有就空字串 */
+var WELK='你的一生'+'，從今天開始';
+function allMsgs(){var all=[].slice.call(document.querySelectorAll('.message-item,[data-lt="message"]')).filter(function(m){return !root.contains(m)&&!m.classList.contains('is-system-only')&&!m.classList.contains('summary-message')});return vis(all.filter(function(m){return !all.some(function(o){return o!==m&&o.contains(m)})}))}
+function welc(){var all=allMsgs(),i=-1;for(var j=all.length-1;j>=0;j--){var m=all[j];if(!isUser(m)&&((m.querySelector('.message-bubble')||m).innerText||'').indexOf(WELK)>=0){i=j;break}}
+var run='';if(i>0){var pv=all[i-1];run=String(djb(((pv.querySelector('.message-bubble')||pv).innerText||'').replace(/\s+/g,'').slice(0,300)))}return {all:all,i:i,el:i>=0?all[i]:null,run:run}}
+function before(m,w){return !!(w&&m&&m!==w&&(m.compareDocumentPosition(w)&Node.DOCUMENT_POSITION_FOLLOWING))}
+function userText(m){var rt=m.querySelector('.message-bubble')||m,t=(rt.innerText||'').trim(),i=t.indexOf(OPN);if(i>=0)t=t.slice(0,i);i=t.indexOf(TAILK);if(i>=0)t=t.slice(0,i);return t.replace(/🧭\s*已附面板狀態/g,'').trim()}
+/* 整段對話：最近 40 則交給面板畫劇情串流 */
+function histScan(){if(!ready||mpage())return;
+var w=welc(),all=w.i>0?w.all.slice(w.i):w.all;
+var items=[];all.slice(-40).forEach(function(m){if(isUser(m)){var t=userText(m);if(t)items.push({r:'u',t:t})}else{var b=parseMsg(m);if(b.length)items.push({r:'a',b:b})}});
+var sig=djb(JSON.stringify(items))+':'+items.length;
+if(sig!==histSig){histSig=sig;send({t:'hist',items:items,busy:waiting})}}
+/* 對話 ID：沿用 v1.3 */
+function cvWalkV(vn,d,o){if(!vn||d>400||typeof vn!=='object')return;if(vn.component){cvWalkI(vn.component,d+1,o);return}if(vn.suspense&&vn.suspense.activeBranch)cvWalkV(vn.suspense.activeBranch,d+1,o);if(Array.isArray(vn.children))for(var i=0;i<vn.children.length;i++)cvWalkV(vn.children[i],d+1,o)}
+function cvWalkI(ins,d,o){if(!ins||d>400)return;var n=ins.type&&(ins.type.name||ins.type.__name);if(n==='rw-chatDetail'&&ins.props&&ins.props.conversationId)o.push(ins);cvWalkV(ins.subTree,d+1,o)}
+function convVue(){try{var a=document.querySelector('#app'),r=a&&a.__vue_app__&&a.__vue_app__._instance;if(!r)return '';var o=[];cvWalkI(r,0,o);if(!o.length)return '';/* 手機版 KeepAlive 會留下別張卡的聊天頁元件，它的 el 常是文字節點（舊判斷一律當成看得見），會讀到別張卡的對話編號：改看最近的元素、排除已停用的、roleId 不同的 */
+var ok=function(x){if(x.isDeactivated||x.isUnmounted)return false;var rid=x.props&&x.props.roleId;if(rid&&ROLE&&String(rid)!==ROLE)return false;return true};var seeE=function(x){var el=x.subTree&&x.subTree.el;if(!el||!el.isConnected)return false;var n=el.nodeType===1?el:(el.parentElement);return !!n&&n.getClientRects().length>0};var c=o.filter(ok),v=c.filter(seeE);var id=String((v[v.length-1]||c[c.length-1]||o[o.length-1]).props.conversationId);if(id)window.__szVueLast=id;return id}catch(e){return ''}}
+function netHook(){if(window.__szNetHook)return;window.__szNetHook=1;var P=XMLHttpRequest.prototype,O=P.open,S=P.send,re=/conversation[_-]?id["']?\s*[:=]\s*["']?([0-9a-f-]{36})/i;function rec(id){if(id){var cv=convVue()||window.__szVueLast||'';window.__szNet={id:id,vue:cv,at:Date.now()}}}P.open=function(m,u){this.__szu=String(u||'');return O.apply(this,arguments)};P.send=function(b){var x=this,u=x.__szu||'';try{if(u.indexOf('/role/loadConversation')>=0){var m=(u+' '+(typeof b==='string'?b:'')).match(re);if(m)rec(m[1])}else if(u.indexOf('/conversation/saveAndStartNew')>=0){x.addEventListener('load',function(){try{var t=String(x.responseText||''),j=JSON.parse(t),d=j&&(j.data||j.result)||{},id=d.conversationId||(t.match(re)||[])[1];rec(id)}catch(e){}})}}catch(e){}return S.apply(this,arguments)}}
+function convId(){var v=convVue(),n=window.__szNet;if(n&&n.id&&n.vue===v)return n.id;return v}
+/* 對話 ID 黏著：平台背景請求偶爾讓偵測到的 ID 跳回舊對話；畫面內容（開場白位置＋第一則玩家訊息）沒變且訊息只增不減時，不接受 ID 變更 */
+var stick=null;function convFp(w){var us=(w.i>0?w.all.slice(w.i):w.all).filter(isUser);return w.run+'|'+(us.length?djb(userText(us[0]).slice(0,200)):'0')}
+function stickId(id,w,u){var fp=convFp(w);if(!stick||!id){if(id)stick={id:id,fp:fp,u:u};return id}
+if(id===stick.id){stick.fp=fp;stick.u=u;return id}
+if(u>0&&fp===stick.fp&&u>=stick.u){stick.u=u;return stick.id}
+stick={id:id,fp:fp,u:u};return id}
+var cvLast=null,cvPrev='',cvN=0;function convWatch(force){if(!ready||mpage())return;var ai=msgs('.message-item.is-ai,[data-lt="message"][data-lt-role="ai"]').length;if(!ai)return;var w=welc(),u=(w.i>0?w.all.slice(w.i):w.all).filter(isUser).length,id=stickId(convId(),w,u),k=id+'|'+(u>0?1:0)+'|'+w.run;if(k!==cvPrev){cvPrev=k;cvN=0}cvN++;if(cvN<2)return;if(!force&&k===cvLast)return;cvLast=k;cvId=id;send({t:'conv',id:id,u:u,run:w.run,bak:bakGet(id),role:ROLE||'',cloud:lg('sz.cloud.code')||lg('sim.cloud.code')||''})}
+function onMsg(e){var d=e.data;if(!d||d.lt!==1||!frame||e.source!==frame.contentWindow)return;
+if(typeof d.t==='string'&&d.t.indexOf('model:')===0){if(window.LTModel)LTModel.handle(d);else send({t:d.t==='model:pick'?'model:res':d.t,ok:false,err:'模型切換模組還沒載入，請稍後再試'});return}
+if(d.t==='hello'){ready=true;failHide();cvLast=null;histSig='';tlSent='';setTimeout(function(){if(window.LTModel)LTModel.handle({t:'model:cur?'})},800);setTimeout(histScan,300);setTimeout(function(){convWatch(true)},1200)}
+else if(d.t==='min')setOpen(false);
+else if(d.t==='bak')bakPut(d.conv,d.code);
+else if(d.t==='cloud'){if(d.code)ls('sz.cloud.code',d.code);else try{localStorage.removeItem('sz.cloud.code')}catch(e){}}
+else if(d.t==='fill')send({t:'fillres',s:fill(d.text,d.send,d.keep,d.safe)});
+else if(d.t==='arm'){armed=d.off?null:{obj:d.obj,tail:d.tail,pool:Array.isArray(d.pool)?d.pool:[],lk:Array.isArray(d.lk)?d.lk:[],mx:d.mx|0||6}}
+else if(d.t==='ingested'){delete wait[d.id];if(d.status==='later')return;mark(d.id)}}
+window.addEventListener('message',onMsg);
+/* 站內換到另一張卡：新卡的載入片段在舊載入器還在時就跑過了（看到 SZS 就跳過），這裡幫它重跑一次 */
+function rearm(){var n=0,t=setInterval(function(){if(window.SZS||window.XXS||window.SIMP||++n>40){clearInterval(t);return}
+var im=[].slice.call(document.querySelectorAll('img[onerror*="SZ_LOADER"],img[onerror*="XX_LOADER"],img[onerror*="SIM_MODE"]')).filter(function(i){var p=i.parentElement;return i.isConnected&&p&&p.getClientRects().length>0});
+if(!im.length)return;clearInterval(t);var i=im[im.length-1],h=i.getAttribute('onerror');i.removeAttribute('onerror');i.setAttribute('onerror',h);i.src='data:,'+Date.now()},500)}
+function dispose(){if(gone)return;gone=true;try{var ld=document.getElementById('sz-ld');if(ld)ld.remove()}catch(e){}clearInterval(timer);window.removeEventListener('message',onMsg);armed=null;try{if(L0&&L0.beforeSend)L0.beforeSend(null)}catch(e){}try{root&&root.remove()}catch(e){}if(window.SZS&&window.SZS.dispose===dispose)delete window.SZS}
+var st=document.createElement('style');st.textContent=CSS;document.head.appendChild(st);
+root=document.createElement('div');root.id='sz-root';
+root.innerHTML='<button class="sz-fab" data-a="open"></button>';
+frame=document.createElement('iframe');frame.setAttribute('title','sanguo-sim-panel');frame.src=URL_+(URL_.indexOf('?')<0?'?':'&')+'_='+Date.now();
+root.insertBefore(frame,root.firstChild);
+root.addEventListener('click',function(e){var f=e.target.closest('[data-f]');if(f){failHide();if(f.getAttribute('data-f')==='back')setOpen(false);else{frame.src=URL_+(URL_.indexOf('?')<0?'?':'&')+'_='+Date.now();watch()}return}var a=e.target.closest('[data-a]');if(a)setOpen(true)});
+document.body.appendChild(root);ui();if(open)watch();try{netHook()}catch(e){}
+/* 模型切換模組（共用檔，宿主端） */
+function ltmAttach(){if(window.LTModel)LTModel.attach({send:send,hide:function(){setOpen(false)}})}
+if(window.LTModel)ltmAttach();else{var lm=document.createElement('script');lm.src=URL_+'loader/lt-model.js?_='+Math.floor(Date.now()/600000);lm.onload=ltmAttach;document.head.appendChild(lm)}
+window.SZS={ver:'0.1',dispose:dispose};
+try{if(window.luna){
+var bsHook=function(t){try{
+if(gone||typeof t!=='string'||!t.trim()||t.indexOf(OPN)>=0||!armed)return t;
+var L=loreAdd(armed,t),out=t+'\n\n'+OPN+JSON.stringify(L.obj)+CLS+armed.tail;send({t:'consumed',lore:L.keys});wOn();return out}catch(e){return t}};
+if(typeof luna.beforeSend==='function'){luna.beforeSend(bsHook);
+/* 從修仙卡（或萬界）換過來時，舊載入器 dispose 會呼叫 beforeSend(null) 把掛鉤清掉：稍後重掛一次（已附狀態的訊息會跳過，重複掛也不會附兩次） */
+[1500,4000].forEach(function(ms){setTimeout(function(){try{if(!gone&&window.luna===L0)luna.beforeSend(bsHook)}catch(e){}},ms)})}
+if(typeof luna.on==='function')luna.on('dispose',dispose);
+if(typeof luna.on==='function')try{luna.on('conversation:switch',function(){stick=null;cvLast=null;histSig='';setTimeout(function(){convWatch(true);histScan()},600)})}catch(e){}
+if(typeof luna.on==='function')luna.on('message:done',function(){wOff();setTimeout(function(){try{scan();histScan()}catch(e){}},300)})}}catch(e){}
+function thinking(){try{var L=document.querySelectorAll('uni-text span');for(var i=L.length-1;i>=0;i--){if((L[i].textContent||'').trim()==='思考'+'中')return true}}catch(e){}return false}
+timer=setInterval(function(){try{var r=new window.URL(location.href).searchParams.get('roleId');if(r&&ROLE&&r!==ROLE){dispose();rearm();return}
+if(!r){if(!away){away=true;if(root)root.style.display='none'}return}
+if(away){away=false;cvLast=null;histSig=''}
+if(root)root.style.display=location.pathname.indexOf('historySelect')<0?'':'none';
+if(!root.isConnected){dispose();return}
+var g=document.body.innerText.indexOf('正在'+'回覆')>=0||thinking()||!!document.querySelector('[data-lt="send"].is-stop');if(g){gseen=Date.now();wOn()}else if(waiting&&Date.now()-gseen>2500&&Date.now()-wStart>3000)wOff();if(waiting)ui();
+if(!document.hidden&&!mpage()){scan();histScan();convWatch();tlScan();if(window.LTModel)LTModel.tick()}}catch(e){}},1000);
+})();

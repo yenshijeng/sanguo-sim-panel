@@ -90,6 +90,8 @@ XX.engine = (function () {
     if (!s.world) s.world = { fired: [] };
     if (!s.world.news) s.world.news = [];
     if (!s.world.broken) s.world.broken = [];
+    if (!s.world.warRes) s.world.warRes = {};
+    if (typeof s.morale !== 'number') s.morale = 60;
     if (!s.world.uniq) s.world.uniq = {};
     if (!s.pending) s.pending = [];
     if (!s.opt) s.opt = { art: true };
@@ -218,7 +220,8 @@ XX.engine = (function () {
         s.world.fired.push(e.id);
         var br = isBroken(s, e), x = { id: e.id, y: e.y, m: e.m, name: e.name, where: e.where, text: e.text, broken: br };
         out.push(x);
-        var line = dateLabel(e.y, e.m) + ' ' + e.name + '（' + e.where + '）：' + (br ? '前提「' + e.pre + '」已破，這件事沒有照演義發生，請依當下局勢推演它的後續。' : e.text);
+        var wr = br && s.world.warRes && s.world.warRes[e.id];
+        var line = dateLabel(e.y, e.m) + ' ' + e.name + '（' + e.where + '）：' + (br ? '前提「' + e.pre + '」已破，這件事沒有照演義發生' + (wr ? '（玩家參戰，' + wr + '）' : '') + '，請依當下局勢推演它的後續。' : e.text);
         s.world.news.push(line);
         log(s, '天下大勢：' + e.name + (br ? '（前提已破）' : '') + '（' + e.where + '）');
       }
@@ -237,6 +240,8 @@ XX.engine = (function () {
     while (t.day > 30) { t.day -= 30; t.month++; }
     while (t.month > 12) { t.month -= 12; t.year++; }
     var fired = fireTimeline(s, before, t.year * 12 + t.month);
+    /* 士氣每月往 60 回一點點 */
+    for (var k = before; k < t.year * 12 + t.month; k++) { var mo = typeof s.morale === 'number' ? s.morale : 60; s.morale = mo > 60 ? Math.max(60, mo - 3) : Math.min(60, mo + 3); }
     for (var y = y0; y < t.year && !s.dead; y++) ageYear(s);
     return fired;
   }
@@ -680,6 +685,144 @@ XX.engine = (function () {
     return { ok: ok, rate: pp.rate, target: tname, office: s.office, mil: pp.mil };
   }
 
+  /* ---------- 地圖：地名對城、路程、勢力歸屬 ---------- */
+  function cityById(id) { return (XX.CITIES || []).filter(function (c) { return c.id === id; })[0] || null; }
+  /* 劇情地點（自由文字）→ 城：別名越長越優先；只寫到州名時算在州治；對不上回傳 null */
+  function cityOf(place) {
+    var p = String(place || ''), best = null, len = 0;
+    if (!p || !XX.CITIES) return null;
+    XX.CITIES.forEach(function (c) {
+      [c.n].concat(c.a || []).forEach(function (k) { if (k.length >= 2 && k.length > len && p.indexOf(k) >= 0) { best = c; len = k.length; } });
+    });
+    if (best) return best;
+    for (var i = 0; i < XX.ZHOU.length; i++) if (p.indexOf(XX.ZHOU[i]) >= 0) return cityById(XX.ZHOU_SEAT[XX.ZHOU[i]]);
+    if (p.indexOf('涼州') >= 0) return cityById('tianshui');
+    return null;
+  }
+  function absNow(s) { return s.time.year * 12 + s.time.month; }
+  function zhouOf(c, s) { return c && c.zOld && s && absNow(s) < XX.YONG_FROM ? c.zOld : c ? c.z : ''; }
+  function cityLabel(c, s) { return c ? zhouOf(c, s) + '・' + c.jun + '・' + c.n : ''; }
+  /* 兩城之間最短路程（月），走不到回傳 -1 */
+  function route(a, b) {
+    if (!a || !b) return -1;
+    if (a === b) return 0;
+    var dist = {}, done = {}, adj = {};
+    XX.ROADS.forEach(function (r) { (adj[r[0]] = adj[r[0]] || []).push([r[1], r[2]]); (adj[r[1]] = adj[r[1]] || []).push([r[0], r[2]]); });
+    dist[a] = 0;
+    for (;;) {
+      var u = null; Object.keys(dist).forEach(function (k) { if (!done[k] && (u === null || dist[k] < dist[u])) u = k; });
+      if (u === null) return -1;
+      if (u === b) return dist[u];
+      done[u] = 1;
+      (adj[u] || []).forEach(function (e) { var d = dist[u] + e[1]; if (dist[e[0]] === undefined || d < dist[e[0]]) dist[e[0]] = d; });
+    }
+  }
+  /* 某年某月各城的勢力（照 XX.OWNERS 依序套用；'*' 全部，'*某' 目前屬於某的城） */
+  function ownersAt(y, m) {
+    var now = y * 12 + m, own = {};
+    (XX.OWNERS || []).forEach(function (f) {
+      if (f[0] * 12 + f[1] > now) return;
+      Object.keys(f[2]).forEach(function (k) {
+        var v = f[2][k];
+        if (k === '*') XX.CITIES.forEach(function (c) { own[c.id] = v; });
+        else if (k.charAt(0) === '*') { var from = k.slice(1); XX.CITIES.forEach(function (c) { if (own[c.id] === from) own[c.id] = v; }); }
+        else own[k] = v;
+      });
+    });
+    return own;
+  }
+
+  /* ---------- 合戰（玩家按【出征】才算；面板判勝負、傷亡、功績） ---------- */
+  var GRADES = ['大勝', '小勝', '小敗', '大敗'];
+  function morale(s) { return typeof s.morale === 'number' ? s.morale : 60; }
+  /* 正在開打的演義大戰：事件當月或前兩個月、還沒發生；dist＝離玩家幾個月路程（玩家位置對不上時為 -1） */
+  function warsOpen(s) {
+    var now = absNow(s), here = cityOf(s.place);
+    return XX.TIMELINE.filter(function (e) {
+      var a = e.y * 12 + e.m;
+      return XX.WARS && XX.WARS[e.id] && s.world.fired.indexOf(e.id) < 0 && now >= a - 2 && now <= a;
+    }).map(function (e) {
+      var w = XX.WARS[e.id], d = here ? route(here.id, w.city) : -1;
+      return { id: e.id, ev: e, war: w, dist: d, near: d < 0 || d <= 2 };
+    });
+  }
+  function side(arr) { return { name: arr[0], lead: arr[1], n: arr[2], tong: arr[3], wu: arr[4] }; }
+  /* opt：{ war, side, foe:{name,lead,n,tong,wu}, t（地形）, tac（戰法）, where } → 雙方戰力、勝算 */
+  function battlePlan(s, opt) {
+    var st = s.player.stats, fx = traitFx(s), t = opt.t || '平原', tac = opt.tac || 'front', n = s.troops, mo = morale(s), foe, war = null;
+    if (opt.war && XX.WARS[opt.war]) {
+      var w = XX.WARS[opt.war], me = side(w.sides[opt.side ? 1 : 0]), them = side(w.sides[opt.side ? 0 : 1]);
+      t = opt.t || w.t;
+      var ratio = clamp(them.n / Math.max(1, me.n), 0.5, 2.5);
+      foe = { name: them.name + '一部', lead: them.lead + '麾下部將', n: Math.max(50, Math.round(n * ratio)), tong: Math.max(40, them.tong - 12), wu: Math.max(40, them.wu - 12) };
+      var base = (opt.side ? 1 : 0) === w.win ? 0.62 : 0.38;
+      var contrib = Math.min(0.08, n / Math.max(1, me.n) * 0.5) + (st['統率'] - 60) / 600 + (tac === 'raid' ? (st['智力'] - 60) / 400 : 0);
+      war = { id: opt.war, me: me, them: them, p: clamp(base + contrib, 0.1, 0.9) };
+    } else foe = opt.foe;
+    var ter = function (who) {
+      if (t === '城池（攻）') return who ? 0.8 : 1.15;
+      if (t === '城池（守）') return who ? 1.15 : 0.8;
+      return 1;
+    };
+    var tm = 1, wet = t === '山地' || t === '水澤';
+    if (tac === 'raid') tm = 0.85 + st['智力'] / 200 + (wet ? 0.15 : 0) - (t === '城池（攻）' ? 0.1 : 0);
+    else if (tac === 'hold') tm = t === '城池（守）' || t === '關隘' ? 1.35 : t === '城池（攻）' ? 0.85 : 1.05;
+    else if (tac === 'charge') tm = 0.9 + st['武力'] / 250 + (t === '平原' ? 0.1 : 0) - (wet || t === '城池（攻）' || t === '關隘' ? 0.15 : 0);
+    var P = Math.pow(Math.max(1, n), 0.85) * (0.4 + st['統率'] / 100) * (0.8 + st['武力'] / 250) * (0.6 + mo / 250) * tm * ter(1) * (1 + (fx.mil || 0) / 100);
+    var E = Math.pow(Math.max(1, foe.n), 0.85) * (0.4 + foe.tong / 100) * (0.8 + foe.wu / 250) * (0.6 + 60 / 250) * ter(0);
+    var p = Math.pow(P, 1.6) / (Math.pow(P, 1.6) + Math.pow(E, 1.6));
+    return { P: P, E: E, p: clamp(p, 0.05, 0.95), t: t, tac: tac, foe: foe, war: war, n: n, morale: mo };
+  }
+  function rr(a, b) { return a + rnd() * (b - a); }
+  function battle(s, opt) {
+    if (s.dead || s.troops < 1 || s.hurt === '瀕死') return null;
+    var pl = battlePlan(s, opt), st = s.player.stats, big = null;
+    if (pl.war) {
+      big = rnd() < pl.war.p;
+      pl.p = clamp(pl.p + (big ? 0.1 : -0.1), 0.05, 0.95);
+    }
+    var u = rnd(), win = u < pl.p, g = win ? ((pl.p - u) / pl.p >= 0.5 ? 0 : 1) : ((u - pl.p) / (1 - pl.p) >= 0.5 ? 3 : 2), grade = GRADES[g];
+    var lossR = [[0.03, 0.08], [0.08, 0.16], [0.15, 0.3], [0.3, 0.55]][g], foeR = [[0.3, 0.5], [0.15, 0.25], [0.08, 0.15], [0.03, 0.08]][g];
+    var lm = pl.tac === 'hold' ? 0.7 : pl.tac === 'charge' ? 1.25 : 1;
+    var loss = Math.min(s.troops, Math.round(s.troops * rr(lossR[0], lossR[1]) * lm));
+    var foeLoss = Math.round(pl.foe.n * rr(foeR[0], foeR[1]) * (pl.tac === 'charge' ? 1.2 : 1));
+    /* 功績看戰果、以寡擊眾、規模（敵軍不到這個官階兵馬上限三成就打折；演義大戰不打折） */
+    var base = Math.max(30, needMerit(s)), scale = clamp(Math.sqrt(pl.foe.n / Math.max(1, s.troops)), 0.5, 1.6);
+    var size = pl.war ? 1 : clamp(pl.foe.n / (troopCap(s) * 0.3), 0.1, 1);
+    var merit = Math.round(base * [0.6, 0.35, 0.08, 0][g] * scale * size * (pl.war ? 1.2 : 1) * (pl.tac === 'hold' ? 0.8 : 1)) + (pl.war && big ? Math.round(base * 0.2) : 0);
+    merit = Math.min(merit, Math.round(base * 1.2));
+    var fame = pl.war ? [6, 3, 0, -2][g] + (big ? 2 : 0) : [3, 1, 0, -2][g];
+    if (size < 0.3 && fame > 1) fame = 1;
+    var mo0 = morale(s);
+    s.troops -= loss; s.merit += merit; s.fame = Math.max(0, s.fame + fame);
+    s.morale = clamp(mo0 + [12, 6, -10, -20][g], 10, 100);
+    var exps = [];
+    if (win || rnd() < 0.4) { var a = gainExp(s, '統率'); if (a) exps.push('統率+' + a); }
+    if (pl.tac === 'charge' || rnd() < 0.35) { var b = gainExp(s, '武力'); if (b) exps.push('武力+' + b); }
+    if (pl.tac === 'raid' && win) { var c = gainExp(s, '智力'); if (c) exps.push('智力+' + c); }
+    /* 本人傷勢 */
+    var hurt = '', died = false, hp = [0.1, 0.18, 0.35, 0.55][g] + (pl.tac === 'charge' ? 0.12 : 0) - (st['武力'] - 50) / 500;
+    if (rnd() < hp) {
+      var r2 = rnd(), nv = g === 3 ? (r2 < 0.12 ? 3 : r2 < 0.55 ? 2 : 1) : g === 2 ? (r2 < 0.3 ? 2 : 1) : (r2 < 0.15 ? 2 : 1);
+      var cur = HURT.indexOf(s.hurt); if (cur < 0) cur = 0;
+      var lv = Math.max(cur, nv); if (cur >= 2 && nv >= 2) lv = cur + 1;
+      if (lv >= 4) { died = true; die(s, '戰死於' + (opt.where || s.place || '沙場')); }
+      else { s.hurt = HURT[lv]; hurt = HURT[lv]; }
+    }
+    var where = opt.where || s.place || '';
+    var wname = pl.war ? XX.TIMELINE.filter(function (e) { return e.id === pl.war.id; })[0].name : '';
+    if (pl.war) { setBroken(s, pl.war.id, true); s.world.warRes = s.world.warRes || {}; s.world.warRes[pl.war.id] = '大局' + (big ? pl.war.me.name : pl.war.them.name) + '得勝'; }
+    log(s, '出征' + (wname ? '「' + wname + '」' : '') + '：率' + pl.n + '人迎戰' + pl.foe.name + '（約' + pl.foe.n + '人），' + grade +
+      (pl.war ? '；大局' + (big ? pl.war.me.name : pl.war.them.name) + '得勝' : '') + '。折損' + loss + '，功績+' + merit + (fame ? '，名望' + (fame > 0 ? '+' : '') + fame : '') + (hurt ? '，本人' + hurt : '') + '。');
+    if (pl.war) log(s, '年表「' + wname + '」因你參戰，前提已破，屆時不照演義發生。');
+    var fired = died ? [] : advance(s, 'month', 1);
+    return {
+      grade: grade, win: win, p: Math.round(pl.p * 100), t: pl.t, tac: pl.tac, n: pl.n, loss: loss, left: s.troops, foe: pl.foe, foeLoss: foeLoss,
+      merit: merit, fame: fame, hurt: hurt, died: died, morale: [mo0, s.morale], exps: exps, where: where, fired: fired,
+      war: pl.war ? { id: pl.war.id, name: wname, me: pl.war.me, them: pl.war.them, won: big } : null
+    };
+  }
+
   /* ---------- 送給 AI ---------- */
   function compact(s) {
     var p = s.player, st = p.stats;
@@ -689,11 +832,13 @@ XX.engine = (function () {
       '特技': (p.trait || '無') + (p.traitDesc ? '：' + p.traitDesc : ''),
       '官職': rankLabel(s) + '（' + rankName(s.rank) + '）',
       '主公': s.lord || '無',
-      '兵力': s.troops + '/' + troopCap(s),
+      '兵力': s.troops + '/' + troopCap(s) + '，士氣' + morale(s),
       '錢': s.money, '功績': s.merit + '/' + needMerit(s), '名望': s.fame, '德望': s.virtue,
       '傷': s.hurt, '地點': s.place || '未定', '時間': timeLabel(s),
       '數值規則': '錢用 money 事件（五銖錢），不要把錢當物品；這個官階每回合錢的收入上限' + cashCap(s) + '、功績上限' + meritCap(s) + '，超過不入帳；兵馬增加用 troops 正數（玩家確認才算），折損用負數；官職、主公只能由玩家接受 offer 或按【升遷】改變，劇情不得自行寫玩家升官；五維成長只送 exp 事件，由面板決定加多少'
     };
+    o['合戰規則'] = '正式合戰（兩軍交鋒、攻城守城、參加大戰）只由玩家按【出征】、由面板判定勝負與傷亡；劇情裡的大軍交戰寫到兩軍對峙、準備就緒為止，不得自行寫出勝負，也不要用 troops、merit 記大戰的傷亡與戰功；單挑、小衝突照常描寫，本人傷勢用 hurt，零星折損可用 troops 負數';
+    var hc = cityOf(s.place); if (hc) o['所在城'] = cityLabel(hc, s) + '（' + hc.t + '，屬' + (ownersAt(s.time.year, s.time.month)[hc.id] || '漢') + '）';
     if (s.world.news && s.world.news.length) o['近來天下事'] = s.world.news.slice(-4);
     var rec = Object.keys(s.npcs).filter(function (n) { return !s.npcs[n].gone && !isExtra(s, n); })
       .sort(function (a, b) { return (s.npcs[b].upd || 0) - (s.npcs[a].upd || 0); }).slice(0, 8)
@@ -734,6 +879,8 @@ XX.engine = (function () {
     rollStats: rollStats, create: create, migrate: migrate, apply: apply, resolvePending: resolvePending,
     canStudy: canStudy, teacher: teacher, studyRate: studyRate, study: study, upkeep: upkeep, seclude: seclude,
     promoParts: promoParts, promote: promote, deathP: deathP, advance: advance,
+    cityById: cityById, cityOf: cityOf, zhouOf: zhouOf, cityLabel: cityLabel, route: route, ownersAt: ownersAt,
+    morale: morale, warsOpen: warsOpen, battlePlan: battlePlan, battle: battle,
     compact: compact, pool: pool, log: log, findItem: findItem, uniqMove: uniqMove, isExtra: isExtra, renameNpc: renameNpc
   };
 })();

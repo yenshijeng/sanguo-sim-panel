@@ -171,6 +171,7 @@
     else if (q === 'study') openStudy();
     else if (q === 'seclude') openSeclude();
     else if (q === 'promote') openPromote();
+    else if (q === 'battle') openBattle();
   });
 
   function setBusy(v) {
@@ -220,9 +221,10 @@
   /* 面板代送的【研習】【隱居】【升遷】【開局】【應命】【婉拒】訊息後半是給 AI 的指示，劇情串流裡只顯示玩家看得懂的部分 */
   function showU(t) {
     t = String(t || '');
-    if (!/^【(研習|隱居|升遷|開局|應命|婉拒)】/.test(t)) return t;
-    return t.replace(/\n?（隨身物品已在面板上[\s\S]*?）/g, '').replace(/\n?請從這個開局寫起：/, '\n').replace(/面板已結算：/g, '')
-      .replace(/\s*請描寫[\s\S]*$/, '').trim();
+    if (!/^【(研習|隱居|升遷|開局|應命|婉拒|出征)】/.test(t)) return t;
+    return t.replace(/\n?（[^（）]*(事件|面板已|szs|不要再)[^（）]*）/g, '').replace(/[^。\n]*(npc 事件|favor 事件|已在面板建檔)[^。\n]*。/g, '')
+      .replace(/\n?請從這個開局寫起：/, '\n').replace(/面板已結算：/g, '').replace(/面板判定：/g, '')
+      .replace(/\s*請(描寫|寫出)[\s\S]*$/, '').replace(/\n{2,}/g, '\n').trim();
   }
   function renderStream() {
     var box = $('stream'), atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
@@ -254,6 +256,8 @@
     $('tPlace').textContent = '📍 ' + (S.place || '未定');
     $('tStones').textContent = '💰 ' + S.money + ' 錢';
     $('tLife').textContent = '⚔ 兵 ' + S.troops + '/' + E.troopCap(S);
+    $('tLife').title = '士氣 ' + E.morale(S) + '；按【出征】打仗';
+    document.querySelector('[data-q="battle"]').classList.toggle('dim', !S.troops || S.dead);
     $('tLife').classList.toggle('warn', S.hurt === '重傷' || S.hurt === '瀕死');
     $('tHint').textContent = nx ? '天下大勢｜' + nx.ev.name + (nx.broken ? '（前提已破）' : '') + '：還有 ' + nx.label : '';
     $('tHint').title = nx ? nx.ev.where + '：' + nx.ev.text + '\n前提：' + nx.ev.pre : '';
@@ -273,6 +277,7 @@
     }).concat([
       ['特技', (p.trait || '無') + (p.traitDesc ? '：' + p.traitDesc : ''), 'trait', ''],
       ['主公', S.lord || '無', '', ''],
+      ['士氣', S.troops ? E.morale(S) + '（兵 ' + S.troops + '）' : '—', 'battle', ''],
       ['名望', String(S.fame), 'fame', ''],
       ['德望', String(S.virtue), 'fame', ''],
       ['傷勢', S.hurt, 'hurt', '']
@@ -525,6 +530,7 @@
     if (act === 'close') { if (!$('modal').dataset.lock) closeModal(); }
     else if (act === 'min') post({ t: 'min' });
     else if (act === 'menu') openMenu();
+    else if (act === 'map') openMap();
     else if (act === 'cloud') { if (cs.st === 'conflict') openConflict(); else openMenu(); }
     else if (act === 'lore') {   /* 新的（或剛更新的）排最上面，沒看過的標「新」 */
       var ls = S ? S.lore.map(function (l, i) { return { l: l, u: l.upd || i }; }).sort(function (x, y) { return y.u - x.u; }).map(function (x) { return x.l; }) : [];
@@ -1011,7 +1017,7 @@
   function drawCreate() {
     var h = '<div class="cc"><h3>三國立志傳・創角</h3><div class="steps">' + STEPS.map(function (s, i) { return i === cc.step ? '<b>' + s + '</b>' : s; }).join(' ・ ') + '</div>';
     if (cc.step === 0) {
-      h += '<p class="small">中平元年（西元 184 年）初，黃巾將起。選一個出身，就從這裡開始你的一生。</p><div class="cards">' + XX.ORIGINS.map(function (o) {
+      h += '<p class="small">光和七年（西元 184 年）正月，黃巾將起。選一個出身，就從這裡開始你的一生。</p><div class="cards">' + XX.ORIGINS.map(function (o) {
         return '<div class="card' + (cc.origin === o.id ? ' on' : '') + '" data-org="' + o.id + '"><span class="ic">' + o.icon + '</span><b>' + o.name + '</b><small>' + o.pitch + '</small><div class="hk">' + o.place + '・' + o.age + '歲・' + o.money + ' 錢</div></div>';
       }).join('') + '<div class="card adv" data-adv="1"><span class="ic">⚙</span><b>進階創角</b><small>自選勢力、地位、師父、開局事件，用點數配五維與特技。</small><div class="hk">點數制，可用代價換點</div></div></div>';
     } else if (cc.step === 1) {
@@ -1366,6 +1372,111 @@
         if (!x) return;
         toast(x.ok ? '升遷成功！' : '這次沒能升上');
         act('【升遷】求升' + x.target + '（成功率' + x.rate + '%）：' + (x.ok ? '成功，就任' + x.office : '沒有成功') + '。請描寫打點、等候與結果，不改變結果；官職、功績與時間面板已算好。', pre);
+      };
+    }
+    draw();
+  }
+
+  /* ---------- 出征（合戰由面板判定，AI 只演出）---------- */
+  function openBattle() {
+    if (!S || S.dead) return;
+    if (S.troops < 1) return modal('<h3>⚔ 出征</h3><p>手下沒有兵馬。兵馬靠授官、招募、收編而來：劇情裡帶到兵，面板「待收下」按收編才算。</p><p class="small">單挑、小衝突不必出征，直接在劇情裡寫。</p>');
+    if (S.hurt === '瀕死') return modal('<h3>⚔ 出征</h3><p>傷勢瀕死，上不了戰場。先養傷。</p>');
+    var wars = E.warsOpen(S), here = E.cityOf(S.place);
+    var st = { war: (wars.filter(function (w) { return w.near; })[0] || {}).id || '', side: 0, foeName: '黃巾賊眾', foeN: S.troops, foeQ: 1, t: '', tac: 'front' };
+    function opt() {
+      var o = { tac: st.tac, where: S.place || '' };
+      if (st.war) { o.war = st.war; o.side = st.side; var w = XX.WARS[st.war]; o.t = st.t || w.t; o.where = (E.cityById(w.city) || {}).n || o.where; }
+      else { var q = XX.FOES[st.foeQ]; o.foe = { name: st.foeName || '敵軍', n: Math.max(1, st.foeN | 0), tong: q[1], wu: q[2] }; o.t = st.t || (here ? here.t : '平原'); }
+      return o;
+    }
+    function draw() {
+      var o = opt(), pl = E.battlePlan(S, o), w = st.war ? XX.WARS[st.war] : null, ow = wars.filter(function (x) { return x.id === st.war; })[0];
+      var h = '<h3>⚔ 出征</h3><p class="small">率兵 ' + S.troops + ' 人（統率 ' + S.player.stats['統率'] + '、武力 ' + S.player.stats['武力'] + '、士氣 ' + pl.morale +
+        (S.player.trait && S.player.trait !== '無' ? '、特技' + esc(S.player.trait) : '') + '）。勝負、傷亡、功績由面板判定，AI 只負責演出。會花一個月。</p>';
+      if (wars.length) {
+        h += '<div class="fld"><label>戰事</label><div class="chips col">' + wars.map(function (x) {
+          return chip('bwar', x.id, st.war === x.id, '演義大戰：' + esc(x.ev.name) + ' <small>' + esc(E.dateLabel(x.ev.y, x.ev.m)) + '・' + esc(x.ev.where) +
+            (x.dist >= 0 ? '・路程 ' + x.dist + ' 個月' : '') + (x.near ? '' : '・太遠') + '</small>');
+        }).join('') + chip('bwar', '', !st.war, '其他戰事（剿賊、遭遇、攻守城）') + '</div></div>';
+      }
+      if (w) {
+        h += '<div class="fld"><label>加入哪一方</label><div class="chips">' + w.sides.map(function (sd, i) {
+          return chip('bside', i, st.side === i, esc(sd[0]) + ' <small>主將' + esc(sd[1]) + '・約 ' + sd[2] + ' 人</small>');
+        }).join('') + '</div><p class="small">參戰後，這場演義大戰的前提就破了：大局勝負由面板擲骰（大局勝算約 ' + Math.round(pl.war.p * 100) + '%），之後不照演義發生。你這一部迎戰' + esc(pl.foe.lead) + '（約 ' + pl.foe.n + ' 人）。</p></div>';
+        if (ow && !ow.near) h += '<p class="red">離戰場約 ' + ow.dist + ' 個月路程，趕不上。先動身前往' + esc((E.cityById(w.city) || {}).n || '') + '。</p>';
+      } else {
+        h += '<div class="fld"><label>敵軍</label><div class="inrow"><input id="bfN" maxlength="16" value="' + esc(st.foeName) + '" placeholder="例如：黃巾賊眾"><input id="bfC" type="number" min="1" value="' + st.foeN + '" style="max-width:7em" title="敵軍兵力"></div>' +
+          '<div class="chips" style="margin-top:6px">' + XX.FOES.map(function (q, i) { return chip('bq', i, st.foeQ === i, esc(q[0]) + ' <small>統' + q[1] + '・武' + q[2] + '</small>'); }).join('') + '</div></div>';
+      }
+      var bc = w ? E.cityById(w.city) : here;
+      h += '<div class="fld"><label>地形' + (bc ? ' <small>（' + (w ? '戰場在' : '') + esc(bc.n) + '一帶，' + esc(w ? w.t : bc.t) + '）</small>' : '') + '</label><div class="chips">' +
+        XX.TERRAINS.map(function (t) { return chip('bt', t, pl.t === t, esc(t)); }).join('') + '</div></div>';
+      h += '<div class="fld"><label>戰法</label><div class="chips col">' + XX.TACTICS.map(function (x) { return chip('btac', x.id, st.tac === x.id, esc(x.name) + ' <small>' + esc(x.desc) + '</small>'); }).join('') + '</div></div>';
+      h += '<p>你這一部的勝算約 <b>' + Math.round(pl.p * 100) + '%</b>' + (w ? '（大局勝了會再高一些，敗了會低一些）' : '') + '。不保證；大敗會折兵、掉士氣，本人也可能負傷。</p>' +
+        '<div class="nav"><button class="btn" data-a="close">再想想</button><button class="btn pri" id="bGo"' + (ow && !ow.near ? ' disabled' : '') + '>出征</button></div>';
+      modal(h);
+      $('mBody').onclick = function (e) {
+        var g;
+        if ((g = e.target.closest('[data-bwar]'))) { st.war = g.dataset.bwar; st.side = 0; st.t = ''; draw(); }
+        else if ((g = e.target.closest('[data-bside]'))) { st.side = +g.dataset.bside; draw(); }
+        else if ((g = e.target.closest('[data-bq]'))) { st.foeQ = +g.dataset.bq; draw(); }
+        else if ((g = e.target.closest('[data-bt]'))) { st.t = g.dataset.bt; draw(); }
+        else if ((g = e.target.closest('[data-btac]'))) { st.tac = g.dataset.btac; draw(); }
+      };
+      if ($('bfN')) { $('bfN').oninput = function () { st.foeName = this.value.trim(); }; $('bfC').onchange = function () { st.foeN = Math.max(1, parseInt(this.value, 10) || 1); draw(); }; }
+      $('bGo').onclick = go;
+    }
+    function go() {
+      var o = opt(), pre = RW.snap(), r = E.battle(S, o); closeModal(); $('mBody').onclick = null;
+      if (!r) return;
+      var tac = XX.TACTICS.filter(function (x) { return x.id === r.tac; })[0].name, m = r.war;
+      toast(r.grade + (m ? '；大局' + (m.won ? m.me.name : m.them.name) + '得勝' : ''));
+      act('【出征】' + (m ? '參加「' + m.name + '」，加入' + m.me.name + '（主將' + m.me.lead + '），' : '') + '在' + (r.where || '戰場') + '（' + r.t + '）率兵' + r.n + '人迎戰' + r.foe.name +
+        '（約' + r.foe.n + '人' + (r.foe.lead ? '，' + r.foe.lead : '') + '），採' + tac + '。面板判定：' + r.grade + (m ? '；大局' + (m.won ? m.me.name : m.them.name) + '得勝' : '') +
+        '。我軍折損' + r.loss + '人（剩' + r.left + '），敵軍折損約' + r.foeLoss + '人；功績+' + r.merit + (r.fame ? '，名望' + (r.fame > 0 ? '+' : '') + r.fame : '') + '，士氣' + r.morale[0] + '→' + r.morale[1] +
+        (r.exps.length ? '，' + r.exps.join('、') : '') + (r.hurt ? '；我' + r.hurt : '') + (r.died ? '；我戰死沙場' : '') + '。' +
+        (m ? '演義的「' + m.name + '」因我參戰，前提已破，之後的局勢依這個結果推演。' : '') + (r.fired.length ? '期間天下大事：' + firedTxt(r.fired) : '') +
+        '請描寫這場合戰的經過，不改變勝負與數字；戰果、傷亡、功績、我的傷勢與時間面板已算好，不要再送 merit、troops、hurt、time、exp、fame；陣前單挑與個人交手可以描寫，但結果要和面板一致。', pre);
+    }
+    draw();
+  }
+
+  /* ---------- 地圖（第一階段只看：位置、路程、勢力歸屬）---------- */
+  function openMap() {
+    var own = E.ownersAt(S ? S.time.year : 184, S ? S.time.month : 1), here = S ? E.cityOf(S.place) : null, sel = here ? here.id : '';
+    var W = 660, H = 570, X = function (c) { return c.x; }, Y = function (c) { return c.y; };
+    function draw() {
+      var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" class="map">';
+      XX.ROADS.forEach(function (r) { var a = E.cityById(r[0]), b = E.cityById(r[1]); svg += '<line x1="' + X(a) + '" y1="' + Y(a) + '" x2="' + X(b) + '" y2="' + Y(b) + '"' + (r[2] > 1 ? ' class="far"' : '') + '/>'; });
+      XX.CITIES.forEach(function (c) {
+        var col = XX.OWNER_COLOR[own[c.id]] || '#888', x = X(c), y = Y(c);
+        svg += '<g data-city="' + c.id + '" class="cty' + (c.id === sel ? ' sel' : '') + '">' + (here && here.id === c.id ? '<circle cx="' + x + '" cy="' + y + '" r="11" class="me"/>' : '') +
+          '<circle cx="' + x + '" cy="' + y + '" r="6" fill="' + col + '"/><text x="' + (x + (c.lx || 8)) + '" y="' + (y + (c.ly || 4)) + '">' + esc(c.n) + '</text></g>';
+      });
+      svg += '</svg>';
+      var used = {}; XX.CITIES.forEach(function (c) { used[own[c.id]] = 1; });
+      var leg = Object.keys(used).map(function (k) { return '<span><i style="background:' + (XX.OWNER_COLOR[k] || '#888') + '"></i>' + esc(k) + '</span>'; }).join('');
+      var c = E.cityById(sel), info = '';
+      if (c) {
+        var d = here ? E.route(here.id, c.id) : -1;
+        info = '<p><b>' + esc(c.n) + '</b> <small>' + esc(E.zhouOf(c, S) + '・' + c.jun + '郡・' + c.t) + '</small>　屬 <b>' + esc(own[c.id] || '漢') + '</b>' +
+          (here ? (c.id === here.id ? '　<span class="gold">你在這裡</span>' : '　路程約 ' + d + ' 個月') : '') + '</p>';
+        if (S && !S.dead && here && c.id !== here.id) info += '<div class="nav"><button class="btn pri" id="mpGo">動身前往' + esc(c.n) + '</button></div>';
+      }
+      var broke = S && (S.world.broken || []).some(function (id) { return S.world.fired.indexOf(id) >= 0; });
+      modal('<h3>🗺 天下（' + esc(S ? E.dateLabel(S.time.year, S.time.month) : '184') + '）</h3>' +
+        (here ? '' : '<p class="small">你目前的位置「' + esc(S ? S.place || '未定' : '') + '」對不上地圖上的城，路程無法計算。</p>') + '<div class="mapw">' + svg + '</div>' +
+        '<div class="legend">' + leg + '</div>' + info +
+        '<p class="small">十四州四十三城示意圖。勢力歸屬照演義大致排定' + (broke ? '；你已改變過演義大事，實際局勢以劇情為準' : '') + '。點城看路程；第一階段只能看，不能經營。</p>');
+      var mw = document.querySelector('.mapw'), fc = E.cityById(sel);
+      if (mw && fc && mw.scrollWidth > mw.clientWidth) mw.scrollLeft = fc.x / W * mw.scrollWidth - mw.clientWidth / 2;
+      $('mBody').onclick = function (e) {
+        var g = e.target.closest('[data-city]'); if (g) { sel = g.dataset.city; draw(); return; }
+        if (e.target.id === 'mpGo') {
+          var t = E.cityById(sel), dd = E.route(here.id, t.id); closeModal(); $('mBody').onclick = null;
+          draft('我收拾行裝，動身前往' + E.zhouOf(t, S) + t.jun + '的' + t.n + '（路程約' + dd + '個月）。');
+        }
       };
     }
     draw();

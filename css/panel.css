@@ -221,3 +221,17 @@ h4 small{color:var(--dim);font-weight:400}
 .fld.rels .relrow .rT{flex:none}
 .fld.rels .relrow .rD{flex:1 1 auto;min-width:0}
 .fld.rels .relrow .btn{flex:none}
+
+/* 出征、地圖（v1.1） */
+.quick button.dim{opacity:.5}
+.chips.col{flex-direction:column;align-items:stretch}
+.chips.col button{text-align:left;border-radius:8px;padding:6px 10px}
+.m-box .red{color:var(--red)}.m-box .gold{color:var(--gold)}
+svg.map{width:100%;height:auto;background:#0f1418;border:1px solid var(--line);border-radius:8px;display:block}
+svg.map line{stroke:#3a4650;stroke-width:1.2}svg.map line.far{stroke-dasharray:4 3}
+svg.map .cty{cursor:pointer}svg.map .cty text{fill:var(--ink);font-size:11px;paint-order:stroke;stroke:#0f1418;stroke-width:3px}
+svg.map .cty.sel circle:not(.me){stroke:var(--ink);stroke-width:2}svg.map .me{fill:none;stroke:var(--gold);stroke-width:2}
+.legend{display:flex;flex-wrap:wrap;gap:4px 12px;margin:8px 0;font-size:13px;color:var(--dim)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:-1px}
+.mapw{overflow:auto;-webkit-overflow-scrolling:touch;border-radius:8px}
+@media (max-width:700px){.mapw svg.map{width:600px;max-width:none}}

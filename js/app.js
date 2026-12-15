@@ -140,7 +140,11 @@
     /* 已經套用過的回覆不重套（換裝置、雲端載入、重新整理後載入器沒記到時） */
     if ((S.evd || []).indexOf(d.id) >= 0) { post({ t: 'ingested', id: d.id, status: 'ok' }); return; }
     RW.beforeEvents({ id: d.id, pu: d.pu });
-    var r = E.apply(S, j.events);
+    /* 面板代送的【研習】【隱居】【升遷】【出征】已經算好的項目，AI 照樣送來時略過，避免重複入帳 */
+    var evs = j.events, blk = S.block, cut = 0;
+    if (blk && blk.length) { evs = evs.filter(function (e) { var x = e && blk.indexOf(e.type) >= 0; if (x) cut++; return !x; }); delete S.block; }
+    var r = E.apply(S, evs);
+    if (cut) r.msg = (r.msg ? r.msg + '；' : '') + '略過 ' + cut + ' 筆面板已算過的事件';
     S.evd = (S.evd || []).concat(d.id).slice(-40);
     save(); render();
     post({ t: 'ingested', id: d.id, status: 'ok', msg: r.msg });
@@ -153,6 +157,7 @@
     t = String(t || '').trim(); if (!t || busy) return;
     if (!S) { toast('請先建立角色'); return; }
     if (S.dead) { checkEnd(); return; }
+    if (S.block) { delete S.block; save(); }
     post({ t: 'fill', text: t, send: true, keep: true });
     $('input').value = '';
   }
@@ -1304,7 +1309,7 @@
   });
 
   /* ---------- 研習、隱居、升遷 ---------- */
-  function act(text, pre) { RW.sent(text, pre); save(); render(); post({ t: 'fill', text: text, send: true, keep: true }); checkEnd(); }
+  function act(text, pre, block) { if (block) S.block = block; else delete S.block; RW.sent(text, pre); save(); render(); post({ t: 'fill', text: text, send: true, keep: true }); checkEnd(); }
   function firedTxt(f) {
     if (!f || !f.length) return '這段期間沒有大事。';
     return f.map(function (x) { return E.dateLabel(x.y, x.m) + x.name + '（' + x.where + '）' + (x.broken ? '［前提已破，請依當下局勢推演］' : ''); }).join('；') + '。';
@@ -1324,7 +1329,7 @@
         var b = e.target.closest('[data-mon]'); if (!b) return;
         var pre = RW.snap(), r = E.study(S, sel, +b.dataset.mon); closeModal(); $('mBody').onclick = null;
         if (!r) return toast('找不到這門技藝');
-        act('【研習】在' + (S.place || '原地') + '研習' + r.target + r.months + '個月' + (r.teacher ? '，' + r.teacher + '在旁指點' : '') + '。（面板已結算：' + r.target + ' ' + r.before + '→' + r.after + '。期間天下大事：' + firedTxt(r.fired) + '）請描寫研習的過程與心得，不改變結果；時間與成長面板已算好，不要再送 time、exp。', pre);
+        act('【研習】在' + (S.place || '原地') + '研習' + r.target + r.months + '個月' + (r.teacher ? '，' + r.teacher + '在旁指點' : '') + '。（面板已結算：' + r.target + ' ' + r.before + '→' + r.after + '。期間天下大事：' + firedTxt(r.fired) + '）請描寫研習的過程與心得，不改變結果；時間與成長面板已算好，不要再送 time、exp。', pre, ['time', 'exp']);
       };
     }
     draw();
@@ -1347,7 +1352,7 @@
       if (m >= 60 && !confirm('隱居 ' + m + ' 個月，出來時已經是' + (S.time.year + Math.floor((S.time.month - 1 + m) / 12)) + '年。確定？')) return;
       var pre = RW.snap(), r = E.seclude(S, m, focus); closeModal(); $('mBody').onclick = null;
       act('【隱居】在' + (S.place || '家中') + '隱居' + r.months + '個月' + (r.focus ? '，專心' + r.focus + '（' + r.before + '→' + r.after + '）' : '') + '，家用花了' + r.cost + '錢' + (r.short ? '，其中' + r.short + '個月錢不夠用' : '') + (r.dead ? '，期間身故' : '') +
-        '。期間天下大事：' + firedTxt(r.fired) + '請描寫隱居期間與出來時所見的人事變化；時間、錢與成長面板已算好，不要再送 time、exp、money。', pre);
+        '。期間天下大事：' + firedTxt(r.fired) + '請描寫隱居期間與出來時所見的人事變化；時間、錢與成長面板已算好，不要再送 time、exp、money。', pre, ['time', 'exp', 'money']);
     }
     draw();
   }
@@ -1371,7 +1376,7 @@
         var pre = RW.snap(), x = E.promote(S, track); closeModal(); $('mBody').onclick = null;
         if (!x) return;
         toast(x.ok ? '升遷成功！' : '這次沒能升上');
-        act('【升遷】求升' + x.target + '（成功率' + x.rate + '%）：' + (x.ok ? '成功，就任' + x.office : '沒有成功') + '。請描寫打點、等候與結果，不改變結果；官職、功績與時間面板已算好。', pre);
+        act('【升遷】求升' + x.target + '（成功率' + x.rate + '%）：' + (x.ok ? '成功，就任' + x.office : '沒有成功') + '。請描寫打點、等候與結果，不改變結果；官職、功績與時間面板已算好。', pre, ['time', 'merit']);
       };
     }
     draw();
@@ -1383,7 +1388,7 @@
     if (S.troops < 1) return modal('<h3>⚔ 出征</h3><p>手下沒有兵馬。兵馬靠授官、招募、收編而來：劇情裡帶到兵，面板「待收下」按收編才算。</p><p class="small">單挑、小衝突不必出征，直接在劇情裡寫。</p>');
     if (S.hurt === '瀕死') return modal('<h3>⚔ 出征</h3><p>傷勢瀕死，上不了戰場。先養傷。</p>');
     var wars = E.warsOpen(S), here = E.cityOf(S.place);
-    var st = { war: (wars.filter(function (w) { return w.near; })[0] || {}).id || '', side: 0, foeName: '黃巾賊眾', foeN: S.troops, foeQ: 1, t: '', tac: 'front' };
+    var st = { war: (wars.filter(function (w) { return w.near; })[0] || {}).id || '', side: 0, foeName: E.absNow(S) < 184 * 12 + 2 ? '山賊' : E.absNow(S) < 185 * 12 + 1 ? '黃巾賊眾' : '賊眾', foeN: S.troops, foeQ: 1, t: '', tac: 'front' };
     function opt() {
       var o = { tac: st.tac, where: S.place || '' };
       if (st.war) { o.war = st.war; o.side = st.side; var w = XX.WARS[st.war]; o.t = st.t || w.t; o.where = (E.cityById(w.city) || {}).n || o.where; }
@@ -1437,7 +1442,7 @@
         '。我軍折損' + r.loss + '人（剩' + r.left + '），敵軍折損約' + r.foeLoss + '人；功績+' + r.merit + (r.fame ? '，名望' + (r.fame > 0 ? '+' : '') + r.fame : '') + '，士氣' + r.morale[0] + '→' + r.morale[1] +
         (r.exps.length ? '，' + r.exps.join('、') : '') + (r.hurt ? '；我' + r.hurt : '') + (r.died ? '；我戰死沙場' : '') + '。' +
         (m ? '演義的「' + m.name + '」因我參戰，前提已破，之後的局勢依這個結果推演。' : '') + (r.fired.length ? '期間天下大事：' + firedTxt(r.fired) : '') +
-        '請描寫這場合戰的經過，不改變勝負與數字；戰果、傷亡、功績、我的傷勢與時間面板已算好，不要再送 merit、troops、hurt、time、exp、fame；陣前單挑與個人交手可以描寫，但結果要和面板一致。', pre);
+        '請描寫這場合戰的經過，不改變勝負與數字；戰果、傷亡、功績、我的傷勢與時間面板已算好，不要再送 merit、troops、hurt、time、exp、fame；陣前單挑與個人交手可以描寫，但結果要和面板一致。', pre, ['merit', 'troops', 'hurt', 'time', 'exp', 'fame']);
     }
     draw();
   }

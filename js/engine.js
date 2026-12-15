@@ -879,7 +879,7 @@ XX.engine = (function () {
     rollStats: rollStats, create: create, migrate: migrate, apply: apply, resolvePending: resolvePending,
     canStudy: canStudy, teacher: teacher, studyRate: studyRate, study: study, upkeep: upkeep, seclude: seclude,
     promoParts: promoParts, promote: promote, deathP: deathP, advance: advance,
-    cityById: cityById, cityOf: cityOf, zhouOf: zhouOf, cityLabel: cityLabel, route: route, ownersAt: ownersAt,
+    cityById: cityById, cityOf: cityOf, absNow: absNow, zhouOf: zhouOf, cityLabel: cityLabel, route: route, ownersAt: ownersAt,
     morale: morale, warsOpen: warsOpen, battlePlan: battlePlan, battle: battle,
     compact: compact, pool: pool, log: log, findItem: findItem, uniqMove: uniqMove, isExtra: isExtra, renameNpc: renameNpc
   };

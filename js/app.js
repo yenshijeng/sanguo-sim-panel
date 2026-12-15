@@ -144,6 +144,7 @@
     var evs = j.events, blk = S.block, cut = 0;
     if (blk && blk.length) { evs = evs.filter(function (e) { var x = e && blk.indexOf(e.type) >= 0; if (x) cut++; return !x; }); delete S.block; }
     var r = E.apply(S, evs);
+    if (window.SGMusic) SGMusic.fromEvents(evs);
     if (cut) r.msg = (r.msg ? r.msg + '；' : '') + '略過 ' + cut + ' 筆面板已算過的事件';
     S.evd = (S.evd || []).concat(d.id).slice(-40);
     save(); render();
@@ -535,6 +536,7 @@
     if (act === 'close') { if (!$('modal').dataset.lock) closeModal(); }
     else if (act === 'min') post({ t: 'min' });
     else if (act === 'menu') openMenu();
+    else if (act === 'music') { if (window.SGMusic) toast(SGMusic.toggle() ? '背景音樂已開啟' : '背景音樂已關閉'); }
     else if (act === 'map') openMap();
     else if (act === 'cloud') { if (cs.st === 'conflict') openConflict(); else openMenu(); }
     else if (act === 'lore') {   /* 新的（或剛更新的）排最上面，沒看過的標「新」 */
@@ -631,9 +633,12 @@
       '<div id="mCloud" class="cloud"></div>' +
       '<p><label class="ck"><input type="checkbox" id="mArt"' + (S && S.opt && S.opt.art === false ? '' : ' checked') + '> 自動畫人物立繪與兵器坐騎圖（免費生圖服務，忙線時會慢慢補）</label></p>' +
       '<p><label class="ck"><input type="checkbox" id="mBtn"' + (btnSend() ? ' checked' : '') + '> 劇情選項按了直接送出（不勾：先填進輸入框，可以改了再送）</label></p>' +
+      '<p><label class="ck"><input type="checkbox" id="mMus"' + (window.SGMusic && SGMusic.cfg.on ? ' checked' : '') + '> 背景音樂（預設關閉）</label> <input type="range" id="mMusV" min="0" max="100" value="' + Math.round((window.SGMusic ? SGMusic.cfg.vol : 0.5) * 100) + '" style="vertical-align:middle;width:110px"></p>' +
       '<p><button class="btn" id="mOld">找回先前的角色</button></p>' +
       '<p><button class="btn" id="mReset" style="border-color:var(--red);color:var(--red)">刪除這個對話的角色，重新創角</button></p>');
     $('mOld').onclick = openOld;
+    $('mMus').onchange = function () { if (window.SGMusic) SGMusic.setOn(this.checked); };
+    $('mMusV').oninput = function () { if (window.SGMusic) SGMusic.setVol(this.value / 100); };
     renderCloud();
     $('mArt').onchange = function () { if (!S) return; S.opt.art = this.checked; save(); toast(this.checked ? '已開啟自動配圖' : '已關閉自動配圖'); };
     $('mBtn').onchange = function () { try { localStorage.setItem('sz-btnsend', this.checked ? '1' : '0'); } catch (e) {} toast(this.checked ? '選項按了直接送出' : '選項會先填進輸入框，可以改了再送'); };
@@ -1437,6 +1442,7 @@
       if (!r) return;
       var tac = XX.TACTICS.filter(function (x) { return x.id === r.tac; })[0].name, m = r.war;
       toast(r.grade + (m ? '；大局' + (m.won ? m.me.name : m.them.name) + '得勝' : ''));
+      if (window.SGMusic) SGMusic.battle(!!(r.died || r.hurt === '重傷' || r.hurt === '瀕死' || m));
       act('【出征】' + (m ? '參加「' + m.name + '」，加入' + m.me.name + '（主將' + m.me.lead + '），' : '') + '在' + (r.where || '戰場') + '（' + r.t + '）率兵' + r.n + '人迎戰' + r.foe.name +
         '（約' + r.foe.n + '人' + (r.foe.lead ? '，' + r.foe.lead : '') + '），採' + tac + '。面板判定：' + r.grade + (m ? '；大局' + (m.won ? m.me.name : m.them.name) + '得勝' : '') +
         '。我軍折損' + r.loss + '人（剩' + r.left + '），敵軍折損約' + r.foeLoss + '人；功績+' + r.merit + (r.fame ? '，名望' + (r.fame > 0 ? '+' : '') + r.fame : '') + '，士氣' + r.morale[0] + '→' + r.morale[1] +

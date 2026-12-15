@@ -156,6 +156,14 @@ t('出征：參加演義大戰後該事件前提已破，觸發時帶上大局�
   var line = s.world.news.filter(function (x) { return /長社火攻/.test(x); })[0];
   assert.ok(line && /前提「/.test(line) && /大局/.test(line), line);
 });
+t('參戰改變大局後，之後照常觸發的事件會提醒以當下局勢為準', function () {
+  var s = fresh(); s.troops = 50; s.time.year = 184; s.time.month = 9; s.place = '冀州鉅鹿郡廣宗';
+  var f = E.battle(s, { war: 't184f', side: 1, tac: 'front' }).fired; while (s.time.year * 12 + s.time.month < 184 * 12 + 12) f = f.concat(E.advance(s, 'month', 1));
+  var gz = f.filter(function (x) { return x.id === 't184f'; })[0], gy = f.filter(function (x) { return x.id === 't184h'; })[0];
+  assert.ok(gz && gz.broken && gz.res, '廣宗之戰要帶大局結果');
+  assert.ok(gy && !gy.broken && gy.prior.indexOf('張角病死・廣宗大捷') >= 0, '改元中平要提醒先前大事已改變');
+  assert.ok(s.world.news.some(function (n) { return n.indexOf('改元中平') >= 0 && n.indexOf('以當下局勢為準') >= 0; }));
+});
 t('出征：大戰不在時間窗內就不能參加', function () {
   var s = fresh(); s.troops = 300;
   assert.ok(!E.warsOpen(s).some(function (w) { return w.id === 't200d'; }));

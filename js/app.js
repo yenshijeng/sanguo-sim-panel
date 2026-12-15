@@ -1312,7 +1312,7 @@
   function act(text, pre, block) { if (block) S.block = block; else delete S.block; RW.sent(text, pre); save(); render(); post({ t: 'fill', text: text, send: true, keep: true }); checkEnd(); }
   function firedTxt(f) {
     if (!f || !f.length) return '這段期間沒有大事。';
-    return f.map(function (x) { return E.dateLabel(x.y, x.m) + x.name + '（' + x.where + '）' + (x.broken ? '［前提已破，請依當下局勢推演］' : ''); }).join('；') + '。';
+    return f.map(function (x) { return E.dateLabel(x.y, x.m) + x.name + '（' + x.where + '）' + (x.broken ? '［前提已破' + (x.res ? '，玩家參戰，' + x.res : '') + '，請依當下局勢推演］' : x.prior && x.prior.length ? '［先前「' + x.prior.join('」「') + '」沒有照演義發生，細節以當下局勢為準］' : ''); }).join('；') + '。';
   }
   function targets() { return XX.STATS.concat((S.arts || []).filter(function (a) { return a.lv < XX.ART_LV.length - 1; }).map(function (a) { return a.name; })); }
   function openStudy() {

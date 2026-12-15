@@ -218,10 +218,13 @@ XX.engine = (function () {
       var a = e.y * 12 + e.m;
       if (s.world.fired.indexOf(e.id) < 0 && a > fromAbs && a <= toAbs) {
         s.world.fired.push(e.id);
-        var br = isBroken(s, e), x = { id: e.id, y: e.y, m: e.m, name: e.name, where: e.where, text: e.text, broken: br };
+        var br = isBroken(s, e), wr = br && s.world.warRes && s.world.warRes[e.id];
+        /* 先前已有大事不照演義發生：之後照常觸發的事件，文字可能建立在舊結果上（如黃巾敗了才「黃巾既平」），提醒 AI 以當下局勢為準 */
+        var prior = br ? [] : XX.TIMELINE.filter(function (p) { return p.y * 12 + p.m < a && s.world.fired.indexOf(p.id) >= 0 && isBroken(s, p); }).map(function (p) { return p.name; });
+        var x = { id: e.id, y: e.y, m: e.m, name: e.name, where: e.where, text: e.text, broken: br, res: wr || '', prior: prior.slice(-2) };
         out.push(x);
-        var wr = br && s.world.warRes && s.world.warRes[e.id];
-        var line = dateLabel(e.y, e.m) + ' ' + e.name + '（' + e.where + '）：' + (br ? '前提「' + e.pre + '」已破，這件事沒有照演義發生' + (wr ? '（玩家參戰，' + wr + '）' : '') + '，請依當下局勢推演它的後續。' : e.text);
+        var line = dateLabel(e.y, e.m) + ' ' + e.name + '（' + e.where + '）：' + (br ? '前提「' + e.pre + '」已破，這件事沒有照演義發生' + (wr ? '（玩家參戰，' + wr + '）' : '') + '，請依當下局勢推演它的後續。' :
+          e.text + (prior.length ? '（先前「' + prior.slice(-2).join('」「') + '」沒有照演義發生，這件事若與那個結果衝突，以當下局勢為準改寫細節）' : ''));
         s.world.news.push(line);
         log(s, '天下大勢：' + e.name + (br ? '（前提已破）' : '') + '（' + e.where + '）');
       }

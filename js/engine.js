@@ -761,7 +761,7 @@ XX.engine = (function () {
       var w = XX.WARS[opt.war], me = side(w.sides[opt.side ? 1 : 0]), them = side(w.sides[opt.side ? 0 : 1]);
       t = opt.t || w.t;
       var ratio = clamp(them.n / Math.max(1, me.n), 0.5, 2.5);
-      foe = { name: them.name + '一部', lead: them.lead + '麾下部將', n: Math.max(50, Math.round(n * ratio)), tong: Math.max(40, them.tong - 12), wu: Math.max(40, them.wu - 12) };
+      foe = { name: them.name + '一部', lead: them.lead + '麾下部將', n: Math.max(10, Math.round(n * ratio)), tong: Math.max(40, them.tong - 12), wu: Math.max(40, them.wu - 12) };
       var base = (opt.side ? 1 : 0) === w.win ? 0.62 : 0.38;
       var contrib = Math.min(0.08, n / Math.max(1, me.n) * 0.5) + (st['統率'] - 60) / 600 + (tac === 'raid' ? (st['智力'] - 60) / 400 : 0);
       war = { id: opt.war, me: me, them: them, p: clamp(base + contrib, 0.1, 0.9) };

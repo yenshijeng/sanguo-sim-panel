@@ -498,8 +498,9 @@ XX.engine = (function () {
           break;
         case 'troops':
           var tv = Math.round(+e.n || 0); if (!tv) break;
-          if (tv < 0) { tv = Math.max(tv, -s.troops); s.troops += tv; if (tv) { notes.push('兵力' + tv); log(s, '兵力' + tv + (e.why ? '（' + e.why + '）' : '') + '，剩' + s.troops + '。'); } }
-          else s.pending.push({ kind: 'troops', e: { n: tv, why: String(e.why || '').slice(0, 40) } });
+          /* 增減都跳卡給玩家確認：AI 常把面板上的現有兵力當成「剩下的人」再送一筆負數，直接扣會越扣越少 */
+          if (tv < 0 && !s.troops) break;
+          s.pending.push({ kind: 'troops', e: { n: tv, why: String(e.why || '').slice(0, 40) } });
           break;
         case 'offer':
           if (!e.post && e.kind !== '投效') break;
@@ -549,6 +550,12 @@ XX.engine = (function () {
     var p = s.pending[idx]; if (!p) return '';
     s.pending.splice(idx, 1);
     var e = p.e;
+    if (p.kind === 'troops' && e.n < 0) {
+      if (!accept) { log(s, '兵力沒有減少（' + (e.why || '劇情折損') + '不成立）。'); addFix(s, '兵力仍是' + s.troops + '人，上回合說的折損' + (-e.n) + '人沒有發生，請照這個人數接著寫'); return ''; }
+      var lose = Math.min(-e.n, s.troops); s.troops -= lose;
+      log(s, '兵力-' + lose + (e.why ? '（' + e.why + '）' : '') + '，剩' + s.troops + '。');
+      return '';
+    }
     if (p.kind === 'troops') {
       if (!accept) { log(s, '沒有收編' + e.n + '兵馬。'); addFix(s, '玩家沒有收編那' + e.n + '名兵馬'); return ''; }
       var cap = troopCap(s), add = Math.max(0, Math.min(e.n, cap - s.troops));
@@ -835,7 +842,7 @@ XX.engine = (function () {
       '兵力': s.troops + '/' + troopCap(s) + '，士氣' + morale(s),
       '錢': s.money, '功績': s.merit + '/' + needMerit(s), '名望': s.fame, '德望': s.virtue,
       '傷': s.hurt, '地點': s.place || '未定', '時間': timeLabel(s),
-      '數值規則': '錢用 money 事件（五銖錢），不要把錢當物品；這個官階每回合錢的收入上限' + cashCap(s) + '、功績上限' + meritCap(s) + '，超過不入帳；兵馬增加用 troops 正數（玩家確認才算），折損用負數；官職、主公只能由玩家接受 offer 或按【升遷】改變，劇情不得自行寫玩家升官；五維成長只送 exp 事件，由面板決定加多少'
+      '數值規則': '錢用 money 事件（五銖錢），不要把錢當物品；這個官階每回合錢的收入上限' + cashCap(s) + '、功績上限' + meritCap(s) + '，超過不入帳；兵馬增減用 troops（正數增加、負數折損，都由玩家確認才算）；n 是這回合新發生的變化，不是剩下的人數，面板上的兵力已經是現況，不要為了對齊人數再送一筆；官職、主公只能由玩家接受 offer 或按【升遷】改變，劇情不得自行寫玩家升官；五維成長只送 exp 事件，由面板決定加多少'
     };
     o['合戰規則'] = '正式合戰（兩軍交鋒、攻城守城、參加大戰）只由玩家按【出征】、由面板判定勝負與傷亡；劇情裡的大軍交戰寫到兩軍對峙、準備就緒為止，不得自行寫出勝負，也不要用 troops、merit 記大戰的傷亡與戰功；單挑、小衝突照常描寫，本人傷勢用 hurt，零星折損可用 troops 負數';
     var hc = cityOf(s.place); if (hc) o['所在城'] = cityLabel(hc, s) + '（' + hc.t + '，屬' + (ownersAt(s.time.year, s.time.month)[hc.id] || '漢') + '）';

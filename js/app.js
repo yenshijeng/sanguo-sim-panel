@@ -314,8 +314,8 @@
         yes = '接受'; no = '婉拒';
       } else if (p.kind === 'troops') {
         var room = Math.max(0, E.troopCap(S) - S.troops);
-        t = '⚔ 兵馬 +' + e.n; sub = esc(e.why || '') + '（目前官階最多統領 ' + E.troopCap(S) + '，還能收 ' + room + '）';
-        yes = '收編';
+        if (e.n < 0) { t = '⚔ 兵馬 ' + e.n; sub = esc(e.why || '') + '（現有 ' + S.troops + '，確認後剩 ' + Math.max(0, S.troops + e.n) + '。劇情沒有這回事就按「沒有」）'; yes = '確認'; no = '沒有'; }
+        else { t = '⚔ 兵馬 +' + e.n; sub = esc(e.why || '') + '（目前官階最多統領 ' + E.troopCap(S) + '，還能收 ' + room + '）'; yes = '收編'; }
       } else if (p.kind === 'art') { t = esc(e.name); sub = esc(e.kind || '學問') + '。' + esc(e.desc || '') + (e.from ? '（' + esc(e.from) + '）' : ''); yes = '學'; no = '不學'; }
       else { t = esc(e.name); sub = esc(e.cat || '') + '。' + esc(e.desc || '') + (e.from ? '（' + esc(e.from) + '）' : ''); }
       return '<li><b>' + t + '</b><br><small>' + sub + '</small>' +
@@ -1329,7 +1329,7 @@
         var b = e.target.closest('[data-mon]'); if (!b) return;
         var pre = RW.snap(), r = E.study(S, sel, +b.dataset.mon); closeModal(); $('mBody').onclick = null;
         if (!r) return toast('找不到這門技藝');
-        act('【研習】在' + (S.place || '原地') + '研習' + r.target + r.months + '個月' + (r.teacher ? '，' + r.teacher + '在旁指點' : '') + '。（面板已結算：' + r.target + ' ' + r.before + '→' + r.after + '。期間天下大事：' + firedTxt(r.fired) + '）請描寫研習的過程與心得，不改變結果；時間與成長面板已算好，不要再送 time、exp。', pre, ['time', 'exp']);
+        act('【研習】在' + (S.place || '原地') + '研習' + r.target + r.months + '個月' + (r.teacher ? '，' + r.teacher + '在旁指點' : '') + '。（面板已結算：' + r.target + ' ' + r.before + '→' + r.after + '。期間天下大事：' + firedTxt(r.fired) + '）請描寫研習的過程與心得，不改變結果；時間與成長面板已算好，不要再送 time、exp。', pre, ['time', 'exp', 'troops']);
       };
     }
     draw();
@@ -1352,7 +1352,7 @@
       if (m >= 60 && !confirm('隱居 ' + m + ' 個月，出來時已經是' + (S.time.year + Math.floor((S.time.month - 1 + m) / 12)) + '年。確定？')) return;
       var pre = RW.snap(), r = E.seclude(S, m, focus); closeModal(); $('mBody').onclick = null;
       act('【隱居】在' + (S.place || '家中') + '隱居' + r.months + '個月' + (r.focus ? '，專心' + r.focus + '（' + r.before + '→' + r.after + '）' : '') + '，家用花了' + r.cost + '錢' + (r.short ? '，其中' + r.short + '個月錢不夠用' : '') + (r.dead ? '，期間身故' : '') +
-        '。期間天下大事：' + firedTxt(r.fired) + '請描寫隱居期間與出來時所見的人事變化；時間、錢與成長面板已算好，不要再送 time、exp、money。', pre, ['time', 'exp', 'money']);
+        '。期間天下大事：' + firedTxt(r.fired) + '請描寫隱居期間與出來時所見的人事變化；時間、錢與成長面板已算好，不要再送 time、exp、money。', pre, ['time', 'exp', 'money', 'troops']);
     }
     draw();
   }

@@ -110,6 +110,18 @@ t('大戰資料：都對得到年表與城', function () {
 });
 
 /* ---------- 合戰 ---------- */
+t('兵力折損也要玩家確認：確認才扣，按沒有不扣', function () {
+  var s = fresh(); s.troops = 30;
+  E.apply(s, [{ type: 'troops', n: -5, why: '逃散' }]);
+  assert.strictEqual(s.troops, 30);
+  var k = s.pending.length - 1; assert.strictEqual(s.pending[k].e.n, -5);
+  E.resolvePending(s, k, true); assert.strictEqual(s.troops, 25);
+  E.apply(s, [{ type: 'troops', n: -9 }]); E.resolvePending(s, s.pending.length - 1, false);
+  assert.strictEqual(s.troops, 25);
+  E.apply(s, [{ type: 'troops', n: -99 }]); E.resolvePending(s, s.pending.length - 1, true);
+  assert.strictEqual(s.troops, 0);
+  var n = s.pending.length; E.apply(s, [{ type: 'troops', n: -3 }]); assert.strictEqual(s.pending.length, n);
+});
 t('出征：沒兵不能打', function () { var s = fresh(); s.troops = 0; assert.strictEqual(E.battle(s, { foe: { name: '賊', n: 100, tong: 40, wu: 40 } }), null); });
 t('出征：自訂戰事會算傷亡、功績、士氣，時間過一個月', function () {
   var s = fresh(); s.troops = 500; var m0 = s.time.month;

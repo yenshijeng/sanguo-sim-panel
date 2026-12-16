@@ -189,6 +189,40 @@ t('出征：小規模剿賊的功績打折，不會兩仗就升官', function ()
   }
   assert.ok(tot / 200 < 10, 'avg ' + tot / 200);
 });
+t('遊俠開場不提幽州出榜募兵（三月才詔令募義勇）', function () {
+  var o = XX.ORIGINS.filter(function (x) { return x.id === 'youxia'; })[0];
+  assert.ok(!/招募|募兵|出榜/.test(o.hook), o.hook);
+});
+function warFlip(seed, troops, side, war, place, month) {
+  var X = load(seed).engine, flip = 0, N = 2000;
+  for (var i = 0; i < N; i++) {
+    var r0 = X.rollStats('youxia'), s = X.migrate(X.create({ name: 'a', gender: '男', origin: 'youxia', stats: r0.stats, pot: r0.pot, trait: '無' }, 'c'));
+    s.troops = troops; s.time.month = month; s.place = place; s.player.stats['統率'] = 70;
+    var r = X.battle(s, { war: war, side: side, tac: 'front' });
+    var histWin = (side === XX.WARS[war].win);
+    if (r.war.won !== histWin) flip++;
+  }
+  return flip / N;
+}
+t('出征：16 人參加廣宗大捷幾乎不改大局；數千人才有明顯影響', function () {
+  var small = warFlip(11, 16, 0, 't184f', '冀州鉅鹿郡廣宗', 9), smallY = warFlip(12, 16, 1, 't184f', '冀州鉅鹿郡廣宗', 9);
+  var big = warFlip(13, 8000, 0, 't184f', '冀州鉅鹿郡廣宗', 9);
+  console.log('  廣宗翻盤率：16 人官軍 ' + (small * 100).toFixed(1) + '%、16 人黃巾 ' + (smallY * 100).toFixed(1) + '%、8000 人官軍 ' + (big * 100).toFixed(1) + '%');
+  assert.ok(small < 0.01 && smallY < 0.01, small + ' / ' + smallY);
+  assert.ok(big > 0.05 && big < 0.4, String(big));
+});
+t('出征：小衝突只花一兩日，千人以上一個月', function () {
+  var s = fresh(); s.troops = 22; var m0 = s.time.month, d0 = s.time.day;
+  var r = E.battle(s, { foe: { name: '黃巾', n: 30, tong: 40, wu: 45 }, t: '平原', tac: 'front' });
+  assert.strictEqual(r.days, 2); assert.strictEqual(s.time.month, m0); assert.strictEqual(s.time.day, d0 + 2);
+  assert.strictEqual(E.battleDays(20, 25), 1); assert.strictEqual(E.battleDays(300, 300), 10); assert.strictEqual(E.battleDays(400, 400), 15);
+  assert.strictEqual(E.battleDays(600, 600), 30); assert.strictEqual(E.battleDays(16, 0, true), 30);
+});
+t('升遷：回傳期間觸發的天下大事', function () {
+  var s = fresh(); s.time.month = 2; s.merit = E.needMerit(s);
+  var r = E.promote(s); assert.ok(r && Array.isArray(r.fired));
+  assert.ok(r.fired.some(function (x) { return x.id === 't184c'; }), JSON.stringify(r.fired.map(function (x) { return x.id; })));
+});
 t('送 AI 的狀態帶士氣、所在城、合戰規則', function () {
   var s = fresh(); var o = E.compact(s);
   assert.ok(/士氣60/.test(o['兵力'])); assert.ok(/涿/.test(o['所在城'])); assert.ok(/【出征】/.test(o['合戰規則']));

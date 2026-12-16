@@ -1381,7 +1381,7 @@
         var pre = RW.snap(), x = E.promote(S, track); closeModal(); $('mBody').onclick = null;
         if (!x) return;
         toast(x.ok ? '升遷成功！' : '這次沒能升上');
-        act('【升遷】求升' + x.target + '（成功率' + x.rate + '%）：' + (x.ok ? '成功，就任' + x.office : '沒有成功') + '。請描寫打點、等候與結果，不改變結果；官職、功績與時間面板已算好。', pre, ['time', 'merit']);
+        act('【升遷】求升' + x.target + '（成功率' + x.rate + '%）：' + (x.ok ? '成功，就任' + x.office : '沒有成功') + '。期間天下大事：' + firedTxt(x.fired) + '請描寫打點、等候與結果，不改變結果；官職、功績與時間面板已算好。', pre, ['time', 'merit']);
       };
     }
     draw();
@@ -1403,7 +1403,7 @@
     function draw() {
       var o = opt(), pl = E.battlePlan(S, o), w = st.war ? XX.WARS[st.war] : null, ow = wars.filter(function (x) { return x.id === st.war; })[0];
       var h = '<h3>⚔ 出征</h3><p class="small">率兵 ' + S.troops + ' 人（統率 ' + S.player.stats['統率'] + '、武力 ' + S.player.stats['武力'] + '、士氣 ' + pl.morale +
-        (S.player.trait && S.player.trait !== '無' ? '、特技' + esc(S.player.trait) : '') + '）。勝負、傷亡、功績由面板判定，AI 只負責演出。會花一個月。</p>';
+        (S.player.trait && S.player.trait !== '無' ? '、特技' + esc(S.player.trait) : '') + '）。勝負、傷亡、功績由面板判定，AI 只負責演出。演義大戰會花一個月；自訂戰事看雙方兵力，百人以下一兩日，千人以上一個月。</p>';
       if (wars.length) {
         h += '<div class="fld"><label>戰事</label><div class="chips col">' + wars.map(function (x) {
           return chip('bwar', x.id, st.war === x.id, '演義大戰：' + esc(x.ev.name) + ' <small>' + esc(E.dateLabel(x.ev.y, x.ev.m)) + '・' + esc(x.ev.where) +
@@ -1443,7 +1443,7 @@
       var tac = XX.TACTICS.filter(function (x) { return x.id === r.tac; })[0].name, m = r.war;
       toast(r.grade + (m ? '；大局' + (m.won ? m.me.name : m.them.name) + '得勝' : ''));
       if (window.SGMusic) SGMusic.battle(!!(r.died || r.hurt === '重傷' || r.hurt === '瀕死' || m));
-      act('【出征】' + (m ? '參加「' + m.name + '」，加入' + m.me.name + '（主將' + m.me.lead + '），' : '') + '在' + (r.where || '戰場') + '（' + r.t + '）率兵' + r.n + '人迎戰' + r.foe.name +
+      act('【出征】' + (m ? '參加「' + m.name + '」，加入' + m.me.name + '（主將' + m.me.lead + '），' : '') + '在' + (r.where || '戰場') + '（' + r.t + '）歷時' + r.dur + '，率兵' + r.n + '人迎戰' + r.foe.name +
         '（約' + r.foe.n + '人' + (r.foe.lead ? '，' + r.foe.lead : '') + '），採' + tac + '。面板判定：' + r.grade + (m ? '；大局' + (m.won ? m.me.name : m.them.name) + '得勝' : '') +
         '。我軍折損' + r.loss + '人（剩' + r.left + '），敵軍折損約' + r.foeLoss + '人；功績+' + r.merit + (r.fame ? '，名望' + (r.fame > 0 ? '+' : '') + r.fame : '') + '，士氣' + r.morale[0] + '→' + r.morale[1] +
         (r.exps.length ? '，' + r.exps.join('、') : '') + (r.hurt ? '；我' + r.hurt : '') + (r.died ? '；我戰死沙場' : '') + '。' +

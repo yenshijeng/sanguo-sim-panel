@@ -682,8 +682,8 @@ XX.engine = (function () {
   function promote(s, track) {
     if (!canPromote(s)) return null;
     var pp = promoParts(s, track), ok = rnd() * 100 < pp.rate, need = needMerit(s), tname = rankName(pp.target);
-    advance(s, 'month', 1);
-    if (s.dead) return { ok: false, rate: pp.rate, target: tname };
+    var fired = advance(s, 'month', 1);
+    if (s.dead) return { ok: false, rate: pp.rate, target: tname, fired: fired };
     if (ok) {
       s.merit -= need; s.rank = pp.target; s.fails = 0;
       var two = tname.split('・'); s.office = two.length > 1 ? (pp.mil ? two[1] : two[0]) : tname.replace(/級$/, '');
@@ -692,7 +692,7 @@ XX.engine = (function () {
       s.merit = Math.max(0, s.merit - Math.round(need * 0.2)); s.fails++;
       log(s, '這次沒能升上' + tname + '，功績折損' + Math.round(need * 0.2) + '。');
     }
-    return { ok: ok, rate: pp.rate, target: tname, office: s.office, mil: pp.mil };
+    return { ok: ok, rate: pp.rate, target: tname, office: s.office, mil: pp.mil, fired: fired };
   }
 
   /* ---------- 地圖：地名對城、路程、勢力歸屬 ---------- */
@@ -765,9 +765,11 @@ XX.engine = (function () {
       t = opt.t || w.t;
       var ratio = clamp(them.n / Math.max(1, me.n), 0.5, 2.5);
       foe = { name: them.name + '一部', lead: them.lead + '麾下部將', n: Math.max(10, Math.round(n * ratio)), tong: Math.max(40, them.tong - 12), wu: Math.max(40, them.wu - 12) };
-      var base = (opt.side ? 1 : 0) === w.win ? 0.62 : 0.38;
-      var contrib = Math.min(0.08, n / Math.max(1, me.n) * 0.5) + (st['統率'] - 60) / 600 + (tac === 'raid' ? (st['智力'] - 60) / 400 : 0);
-      war = { id: opt.war, me: me, them: them, p: clamp(base + contrib, 0.1, 0.9) };
+      /* 大局：玩家兵數佔我方總兵力的比例 share 越大，越能左右戰局。share 很小時大局照演義；
+         影響力 wt = share×3（上限 0.5），大局勝率在「照演義（0 或 1）」與「玩家這一部打得好不好（local）」之間按 wt 混合 */
+      var hist = (opt.side ? 1 : 0) === w.win ? 1 : 0, share = n / Math.max(1, me.n + n), wt = Math.min(0.5, share * 3);
+      var local = clamp(0.5 + (st['統率'] - 60) / 300 + (tac === 'raid' ? (st['智力'] - 60) / 300 : 0), 0.15, 0.85);
+      war = { id: opt.war, me: me, them: them, share: share, p: hist * (1 - wt) + local * wt };
     } else foe = opt.foe;
     var ter = function (who) {
       if (t === '城池（攻）') return who ? 0.8 : 1.15;
@@ -784,6 +786,13 @@ XX.engine = (function () {
     return { P: P, E: E, p: clamp(p, 0.05, 0.95), t: t, tac: tac, foe: foe, war: war, n: n, morale: mo };
   }
   function rr(a, b) { return a + rnd() * (b - a); }
+  /* 合戰耗時（日）：看雙方總兵力。演義大戰一律一個月；百人以下一兩日，千人以上一個月 */
+  function battleDays(n, foeN, war) {
+    if (war) return 30;
+    var tot = (n || 0) + (foeN || 0);
+    return tot <= 50 ? 1 : tot <= 100 ? 2 : tot <= 300 ? 5 : tot <= 600 ? 10 : tot < 1000 ? 15 : 30;
+  }
+  function daysLabel(d) { return d >= 30 ? '一個月' : d === 15 ? '半個月' : d + '日'; }
   function battle(s, opt) {
     if (s.dead || s.troops < 1 || s.hurt === '瀕死') return null;
     var pl = battlePlan(s, opt), st = s.player.stats, big = null;
@@ -825,9 +834,9 @@ XX.engine = (function () {
     log(s, '出征' + (wname ? '「' + wname + '」' : '') + '：率' + pl.n + '人迎戰' + pl.foe.name + '（約' + pl.foe.n + '人），' + grade +
       (pl.war ? '；大局' + (big ? pl.war.me.name : pl.war.them.name) + '得勝' : '') + '。折損' + loss + '，功績+' + merit + (fame ? '，名望' + (fame > 0 ? '+' : '') + fame : '') + (hurt ? '，本人' + hurt : '') + '。');
     if (pl.war) log(s, '年表「' + wname + '」因你參戰，前提已破，屆時不照演義發生。');
-    var fired = died ? [] : advance(s, 'month', 1);
+    var days = battleDays(pl.n, pl.foe.n, pl.war), fired = died ? [] : days >= 30 ? advance(s, 'month', 1) : advance(s, 'day', days);
     return {
-      grade: grade, win: win, p: Math.round(pl.p * 100), t: pl.t, tac: pl.tac, n: pl.n, loss: loss, left: s.troops, foe: pl.foe, foeLoss: foeLoss,
+      days: days, dur: daysLabel(days), grade: grade, win: win, p: Math.round(pl.p * 100), t: pl.t, tac: pl.tac, n: pl.n, loss: loss, left: s.troops, foe: pl.foe, foeLoss: foeLoss,
       merit: merit, fame: fame, hurt: hurt, died: died, morale: [mo0, s.morale], exps: exps, where: where, fired: fired,
       war: pl.war ? { id: pl.war.id, name: wname, me: pl.war.me, them: pl.war.them, won: big } : null
     };
@@ -890,7 +899,7 @@ XX.engine = (function () {
     canStudy: canStudy, teacher: teacher, studyRate: studyRate, study: study, upkeep: upkeep, seclude: seclude,
     promoParts: promoParts, promote: promote, deathP: deathP, advance: advance,
     cityById: cityById, cityOf: cityOf, absNow: absNow, zhouOf: zhouOf, cityLabel: cityLabel, route: route, ownersAt: ownersAt,
-    morale: morale, warsOpen: warsOpen, battlePlan: battlePlan, battle: battle,
+    morale: morale, warsOpen: warsOpen, battlePlan: battlePlan, battle: battle, battleDays: battleDays,
     compact: compact, pool: pool, log: log, findItem: findItem, uniqMove: uniqMove, isExtra: isExtra, renameNpc: renameNpc
   };
 })();

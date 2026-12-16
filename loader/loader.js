@@ -1,5 +1,5 @@
 (function(){
-/* 三國立志傳面板 載入器（由修仙面板 v0.8 改寫：協定 lizhi/v1、[[SZS]]、```szs、window.SZS、sz.* 儲存鍵，可與修仙卡同頁共存）。原註解： v0.8：v0.8 往上捲動看舊劇情時不再重套舊回覆的事件：只收最後兩個回合（最後一則玩家訊息之後、以及它前一則）的 AI 回覆，畫面不在對話底部時不收事件、不做回溯偵測。v0.7：v0.7 雲端存檔：通報對話時帶卡片 roleId 與同步碼（頁面另存 xx.cloud.code，沒有就沿用萬界的 sim.cloud.code）。v0.6：v0.6 回溯／重說／改寫偵測（共用模組 LTRewind 的宿主端）：事件帶 pu、每秒回報訊息指紋清單 tl。v0.5：v0.5 載入 lt-model.js，面板頂欄可直接換 AI 模型（代點平台的選模型頁，選模型頁期間暫停掃描對話）。v0.3：改放 GitHub Pages，由版面規則的小片段載入；v0.3 存檔備份、對話 ID 黏著、載入失敗說明、站內換卡重載。v0.2：從異世界迷宮載入器 v1.3 分支；v0.2 同一對話重新開始時只看最後一則開場白之後 */
+/* 三國立志傳面板 載入器（由修仙面板 v0.8 改寫，後來補上修仙 v0.9～v0.12 的修正：回覆指紋改用事件內容＋正文中文字（換模板不重算）、手機版從記憶面板讀對話編號、【名字】「台詞」與〔〕［］[]〖〗也認成對話、沒有 hc- 標籤時標記 nf：協定 lizhi/v1、[[SZS]]、```szs、window.SZS、sz.* 儲存鍵，可與修仙卡同頁共存）。原註解： v0.8：v0.8 往上捲動看舊劇情時不再重套舊回覆的事件：只收最後兩個回合（最後一則玩家訊息之後、以及它前一則）的 AI 回覆，畫面不在對話底部時不收事件、不做回溯偵測。v0.7：v0.7 雲端存檔：通報對話時帶卡片 roleId 與同步碼（頁面另存 xx.cloud.code，沒有就沿用萬界的 sim.cloud.code）。v0.6：v0.6 回溯／重說／改寫偵測（共用模組 LTRewind 的宿主端）：事件帶 pu、每秒回報訊息指紋清單 tl。v0.5：v0.5 載入 lt-model.js，面板頂欄可直接換 AI 模型（代點平台的選模型頁，選模型頁期間暫停掃描對話）。v0.3：改放 GitHub Pages，由版面規則的小片段載入；v0.3 存檔備份、對話 ID 黏著、載入失敗說明、站內換卡重載。v0.2：從異世界迷宮載入器 v1.3 分支；v0.2 同一對話重新開始時只看最後一則開場白之後 */
 if(window.SZS)return;
 var URL_='https://yenshijeng.github.io/sanguo-sim-panel/',SEEN='sz.embed.seen.v1',UIK='sz.embed.ui.v1',OPN='[['+'SZS]]',CLS='[['+'/SZS]]',TAILK='（以上是'+'面板狀態';
 function lg(k){try{return localStorage.getItem(k)}catch(e){return null}}
@@ -46,11 +46,17 @@ if(!keep)setOpen(false);return '已填入輸入框，請按送出'}
 var RX=/"protocol"\s*:\s*"lizhi\/v1"/;
 function mpage(){return !!(window.LTModel&&LTModel.busyPage())||location.pathname.indexOf('modelSelect')>=0}
 function evNode(m){var a=[].slice.call(m.querySelectorAll('pre code,.sz-ev'));for(var i=0;i<a.length;i++){var c=a[i],t=c.textContent||'';if(t.indexOf(OPN)>=0)continue;if(RX.test(t)||((' '+(c.className||'')+' ').indexOf(' language-szs ')>=0&&/"type"\s*:/.test(t)))return c}return null}
-function evKey(c,mm){var t=c.textContent||'',hd=mm?(mm.textContent||'').replace(/\s+/g,'').slice(0,160):'';return djb(t)+':'+t.length+':'+djb(hd)}
+function evKeyOld(c,mm){var t=c.textContent||'',hd=mm?(mm.textContent||'').replace(/\s+/g,'').slice(0,160):'';return djb(t)+':'+t.length+':'+djb(hd)}
+/* 回覆的穩定指紋：事件內容＋正文裡的一段中文字。換模板、版面規則、markdown 或多出名字標籤時，用「這段中文字還在正文裡」認出是同一則回覆 */
+var SIGK='sz.embed.sig.v1',sigs=[];try{sigs=JSON.parse(lg(SIGK)||'[]')||[]}catch(e){sigs=[]}
+function cjkAll(m,skip){if(!m)return '';var b=m.querySelector('.message-bubble')||m,t='';(function w(n){if(n===skip)return;if(n.nodeType===3){t+=n.nodeValue;return}if(n.nodeType!==1)return;if(n.matches&&n.matches('pre,.sz-ev,.thinking-panel,.message-actions,.action-buttons'))return;for(var c=n.firstChild;c;c=c.nextSibling)w(c)})(b);return (t.match(/[\u3400-\u9fff]/g)||[]).join('')}
+function evInfo(c,mm){var t=(c.textContent||'').replace(/\s+/g,''),eh=djb(t)+':'+t.length,all=cjkAll(mm,c);for(var i=sigs.length-1;i>=0;i--){var g=sigs[i];if(g[1]===eh&&g[2]&&all.indexOf(g[2])>=0)return {k:g[0]}}var smp=all.length>60?all.slice(20,60):all;return {k:'k2:'+eh+':'+djb(smp),eh:eh,smp:smp}}
+function evKey(c,mm){return evInfo(c,mm).k}
+function sigPut(x){if(!x.eh)return;sigs.push([x.k,x.eh,x.smp]);if(sigs.length>300)sigs.splice(0,sigs.length-300);ls(SIGK,JSON.stringify(sigs))}
 /* 回溯偵測（LTRewind）：玩家訊息指紋、AI 回覆接在哪句玩家訊息後面 */
 function nrm(t){return String(t||'').replace(/\s+/g,'').slice(0,200)}
 function uFp(m){return 'u'+djb(nrm(userText(m)))}
-function puOf(mm,all){var i=all.indexOf(mm);if(i<0)return '';var j=i-1;while(j>=0&&!isUser(all[j]))j--;if(j<0)return '';var p=j-1;while(p>=0&&isUser(all[p]))p--;var ph=p>=0?(all[p].textContent||'').replace(/\s+/g,'').slice(0,160):'';return String(djb(nrm(userText(all[j]))+'|'+ph))}
+function puOf(mm,all){var i=all.indexOf(mm);if(i<0)return '';var j=i-1;while(j>=0&&!isUser(all[j]))j--;if(j<0)return '';var p=j-1;while(p>=0&&isUser(all[p]))p--;var ph=p>=0?cjkAll(all[p]).slice(-40):'';return String(djb(nrm(userText(all[j]))+'|'+ph))}
 /* 畫面是否停在對話底部附近（往上捲看舊劇情時，平台會補載舊訊息、也可能卸掉底部訊息，這時不收事件、不判斷回溯） */
 function atEnd(){var a=allMsgs(),m=a[a.length-1];if(!m)return true;var e=m.parentElement,d;while(e&&e!==document.body&&e!==document.documentElement){var o=getComputedStyle(e).overflowY;if((o==='auto'||o==='scroll')&&e.scrollHeight>e.clientHeight+20)return e.scrollHeight-e.scrollTop-e.clientHeight<Math.max(1200,e.clientHeight*2);e=e.parentElement}
 d=document.scrollingElement||document.documentElement;if(d&&d.scrollHeight>d.clientHeight+20)return d.scrollHeight-d.scrollTop-d.clientHeight<Math.max(1200,d.clientHeight*2);return true}
@@ -61,14 +67,14 @@ var nodes=[].slice.call(document.querySelectorAll('pre code,.sz-ev')).filter(fun
 var w=welc(),W=w.el,F=evFrom(w.all);
 nodes.forEach(function(c){var t=c.textContent||'';if(t.indexOf(OPN)>=0)return;if(!RX.test(t)&&!((' '+(c.className||'')+' ').indexOf(' language-szs ')>=0&&/"type"\s*:/.test(t)))return;
 var mm=c.closest('.message-item,[data-lt="message"]');if(mm&&isUser(mm))return;if(mm&&before(mm,W))return;if(mm&&w.all.indexOf(mm)<=F)return;
-var k=evKey(c,mm);if(seen[k]||wait[k])return;wait[k]=1;send({t:'events',id:k,text:t,pu:mm?puOf(mm,w.all):''})})}
+var x=evInfo(c,mm),k=x.k,ko=evKeyOld(c,mm);if(seen[ko]&&!seen[k]){mark(k);sigPut(x)}if(seen[k]||wait[k])return;wait[k]=1;sigPut(x);send({t:'events',id:k,alt:ko,text:t,pu:mm?puOf(mm,w.all):''})})}
 var tlSig='',tlN=0,tlSent='',cvId='';function tlScan(){if(!ready||mpage()||waiting||!atEnd())return;var w=welc(),all=(w.i>0?w.all.slice(w.i):w.all).slice(-60),list=[];
-all.forEach(function(m){if(isUser(m)){var t=userText(m);if(t)list.push(uFp(m))}else{var c=evNode(m);if(c)list.push(evKey(c,m))}});
+all.forEach(function(m){if(isUser(m)){var t=userText(m);if(t)list.push(uFp(m))}else{var c=evNode(m);if(c){list.push(evKey(c,m));list.push(evKeyOld(c,m))}}});
 if(!list.length)return;var sig=cvId+'|'+list.join(',');if(sig!==tlSig){tlSig=sig;tlN=0;return}if(++tlN<3||sig===tlSent)return;tlSent=sig;send({t:'tl',conv:cvId,list:list})}
 function loreAdd(A,t){var keys=(A.lk||[]).slice(),pool=A.pool||[];if(!pool.length)return{obj:A.obj,keys:keys};var x=String(t||'').replace(/[​\s]/g,''),hit=pool.filter(function(e){return (e.a||[]).some(function(k){return k&&k.length>=2&&x.indexOf(k)>=0})}).slice(0,A.mx||6);if(!hit.length)return{obj:A.obj,keys:keys};
 var o=JSON.parse(JSON.stringify(A.obj));hit.forEach(function(e){if(!Array.isArray(o[e.c]))o[e.c]=[];o[e.c].push(e.l);keys.push(e.k)});return{obj:o,keys:keys}}
 function blkTxt(el){var c=el.cloneNode(true);[].forEach.call(c.querySelectorAll('br'),function(b){b.replaceWith('\n')});return (c.textContent||'').replace(/\n{3,}/g,'\n\n').trim()}
-function isDlg(t){var m0=t.match(/^[「『][^」』]*[」』]/);return (!!m0&&m0[0].length===t.length)||/^[^\s：:「」]{1,10}[：:]\s*[「『]/.test(t)}
+function isDlg(t){var m0=t.match(/^[「『][^」』]*[」』]/);return (!!m0&&m0[0].length===t.length)||/^[^\s：:「」]{1,10}[：:]\s*[「『]/.test(t)||/^[【〔［\[〖]\s*[^】〕］\]〗\s]{1,12}\s*[】〕］\]〗]\s*[「『]/.test(t)}
 function parseMsg(item){var rt=item.querySelector('.message-bubble')||item,out=[];
 var els=rt.querySelectorAll('p,hc-btn,hc-collapse,.hc-hr,li');
 [].forEach.call(els,function(el){var tg=el.tagName;
@@ -96,13 +102,15 @@ function userText(m){var rt=m.querySelector('.message-bubble')||m,t=(rt.innerTex
 /* 整段對話：最近 40 則交給面板畫劇情串流 */
 function histScan(){if(!ready||mpage())return;
 var w=welc(),all=w.i>0?w.all.slice(w.i):w.all;
-var items=[];all.slice(-40).forEach(function(m){if(isUser(m)){var t=userText(m);if(t)items.push({r:'u',t:t})}else{var b=parseMsg(m);if(b.length)items.push({r:'a',b:b})}});
+var items=[];all.slice(-40).forEach(function(m){if(isUser(m)){var t=userText(m);if(t)items.push({r:'u',t:t})}else{var b=parseMsg(m);if(b.length){var it={r:'a',b:b},bb=m.querySelector('.message-bubble')||m;if(!bb.querySelector('[class*="hc-"],hc-btn,hc-collapse,hc-form'))it.nf=1;items.push(it)}}});
 var sig=djb(JSON.stringify(items))+':'+items.length;
 if(sig!==histSig){histSig=sig;send({t:'hist',items:items,busy:waiting})}}
 /* 對話 ID：沿用 v1.3 */
 function cvWalkV(vn,d,o){if(!vn||d>400||typeof vn!=='object')return;if(vn.component){cvWalkI(vn.component,d+1,o);return}if(vn.suspense&&vn.suspense.activeBranch)cvWalkV(vn.suspense.activeBranch,d+1,o);if(Array.isArray(vn.children))for(var i=0;i<vn.children.length;i++)cvWalkV(vn.children[i],d+1,o)}
-function cvWalkI(ins,d,o){if(!ins||d>400)return;var n=ins.type&&(ins.type.name||ins.type.__name);if(n==='rw-chatDetail'&&ins.props&&ins.props.conversationId)o.push(ins);cvWalkV(ins.subTree,d+1,o)}
-function convVue(){try{var a=document.querySelector('#app'),r=a&&a.__vue_app__&&a.__vue_app__._instance;if(!r)return '';var o=[];cvWalkI(r,0,o);if(!o.length)return '';/* 手機版 KeepAlive 會留下別張卡的聊天頁元件，它的 el 常是文字節點（舊判斷一律當成看得見），會讀到別張卡的對話編號：改看最近的元素、排除已停用的、roleId 不同的 */
+/* 手機版（2026-12 起）聊天頁元件沒有名字，只剩記憶面板 MemoryPanel 帶 conversationId：當備用，往上找帶 roleId 的聊天頁來判斷是不是這張卡、有沒有停用 */
+function cvMem(ins){var p=ins.parent,rid='',off=false,k=0;while(p&&k<12){if(p.isDeactivated||p.isUnmounted)off=true;if(!rid&&p.attrs&&p.attrs.roleId)rid=String(p.attrs.roleId);p=p.parent;k++}return {props:{conversationId:ins.props.conversationId,roleId:rid},isDeactivated:off,isUnmounted:!!ins.isUnmounted,subTree:ins.subTree,mem:1}}
+function cvWalkI(ins,d,o){if(!ins||d>400)return;var n=ins.type&&(ins.type.name||ins.type.__name);if(n==='rw-chatDetail'&&ins.props&&ins.props.conversationId)o.push(ins);else if(n==='MemoryPanel'&&ins.props&&ins.props.conversationId)o.push(cvMem(ins));cvWalkV(ins.subTree,d+1,o)}
+function convVue(){try{var a=document.querySelector('#app'),r=a&&a.__vue_app__&&a.__vue_app__._instance;if(!r)return '';var o=[];cvWalkI(r,0,o);var o1=o.filter(function(x){return !x.mem});if(o1.length)o=o1;if(!o.length)return '';/* 手機版 KeepAlive 會留下別張卡的聊天頁元件，它的 el 常是文字節點（舊判斷一律當成看得見），會讀到別張卡的對話編號：改看最近的元素、排除已停用的、roleId 不同的 */
 var ok=function(x){if(x.isDeactivated||x.isUnmounted)return false;var rid=x.props&&x.props.roleId;if(rid&&ROLE&&String(rid)!==ROLE)return false;return true};var seeE=function(x){var el=x.subTree&&x.subTree.el;if(!el||!el.isConnected)return false;var n=el.nodeType===1?el:(el.parentElement);return !!n&&n.getClientRects().length>0};var c=o.filter(ok),v=c.filter(seeE);var id=String((v[v.length-1]||c[c.length-1]||o[o.length-1]).props.conversationId);if(id)window.__szVueLast=id;return id}catch(e){return ''}}
 function netHook(){if(window.__szNetHook)return;window.__szNetHook=1;var P=XMLHttpRequest.prototype,O=P.open,S=P.send,re=/conversation[_-]?id["']?\s*[:=]\s*["']?([0-9a-f-]{36})/i;function rec(id){if(id){var cv=convVue()||window.__szVueLast||'';window.__szNet={id:id,vue:cv,at:Date.now()}}}P.open=function(m,u){this.__szu=String(u||'');return O.apply(this,arguments)};P.send=function(b){var x=this,u=x.__szu||'';try{if(u.indexOf('/role/loadConversation')>=0){var m=(u+' '+(typeof b==='string'?b:'')).match(re);if(m)rec(m[1])}else if(u.indexOf('/conversation/saveAndStartNew')>=0){x.addEventListener('load',function(){try{var t=String(x.responseText||''),j=JSON.parse(t),d=j&&(j.data||j.result)||{},id=d.conversationId||(t.match(re)||[])[1];rec(id)}catch(e){}})}}catch(e){}return S.apply(this,arguments)}}
 function convId(){var v=convVue(),n=window.__szNet;if(n&&n.id&&n.vue===v)return n.id;return v}
@@ -138,7 +146,7 @@ document.body.appendChild(root);ui();if(open)watch();try{netHook()}catch(e){}
 /* 模型切換模組（共用檔，宿主端） */
 function ltmAttach(){if(window.LTModel)LTModel.attach({send:send,hide:function(){setOpen(false)}})}
 if(window.LTModel)ltmAttach();else{var lm=document.createElement('script');lm.src=URL_+'loader/lt-model.js?_='+Math.floor(Date.now()/600000);lm.onload=ltmAttach;document.head.appendChild(lm)}
-window.SZS={ver:'0.1',dispose:dispose};
+window.SZS={ver:'0.2',dispose:dispose};
 try{if(window.luna){
 var bsHook=function(t){try{
 if(gone||typeof t!=='string'||!t.trim()||t.indexOf(OPN)>=0||!armed)return t;

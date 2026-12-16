@@ -1036,7 +1036,7 @@
     if (CL && !DEMO) {
       h += '<div class="fld"><label>② 在別的裝置玩過？ <small>（輸入同步碼，讀回這張卡的雲端進度；第一次玩可以跳過）</small></label><div id="stCloud"><p class="small">讀取中…</p></div></div>';
     }
-    h += '<div class="nav"><span class="small">準備好就開始創角。</span><button class="btn pri" id="stGo">開始創角</button></div></div>';
+    h += '<div class="nav"><span class="small">準備好就開始創角。</span><button class="btn" data-a="min" title="收起面板，回到 LunaTalk 的聊天畫面">回聊天</button><button class="btn pri" id="stGo">開始創角</button></div></div>';
     modal(h, true);
     startModelTxt();
     if ($('stModel')) $('stModel').onclick = function () { LTModelUI.open(); };

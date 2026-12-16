@@ -2,7 +2,7 @@
    在 vm 裡載入資料檔與 engine.js（不需要瀏覽器），跑創角、事件套用、研習、隱居、升遷、地圖、合戰。 */
 var fs = require('fs'), path = require('path'), vm = require('vm'), assert = require('assert');
 var root = path.join(__dirname, '..');
-var FILES = ['ranks', 'stats', 'origins', 'adv', 'timeline', 'map', 'wars', 'npcs', 'codex'].map(function (f) { return 'js/data/' + f + '.js'; }).concat(['js/engine.js']);
+var FILES = ['ranks', 'stats', 'origins', 'adv', 'bg', 'timeline', 'map', 'wars', 'npcs', 'codex'].map(function (f) { return 'js/data/' + f + '.js'; }).concat(['js/engine.js']);
 function load(seed) {
   var ctx = { console: console };
   ctx.window = ctx;
@@ -263,6 +263,56 @@ t('進階開局：184 年正月的勢力不寫三月以後的事', function () {
 t('送 AI 的狀態帶士氣、所在城、合戰規則', function () {
   var s = fresh(); var o = E.compact(s);
   assert.ok(/士氣60/.test(o['兵力'])); assert.ok(/涿/.test(o['所在城'])); assert.ok(/【出征】/.test(o['合戰規則']));
+});
+
+/* ---------- 創角背景 ---------- */
+function withBg(bg, origin) {
+  var r = E.rollStats(origin || 'youxia');
+  return E.migrate(E.create({ name: '測試', gender: '男', origin: origin || 'youxia', stats: r.stats, pot: r.pot, trait: '無', bg: bg }, 'c1'));
+}
+t('背景：字、綽號、志向、生平寫進角色，送 AI 時附上背景規則', function () {
+  var s = withBg({ zi: '子遠遠遠遠', hao: '涿縣快刀', aim: '守護鄉里', bio: '父親死於大水，由叔父養大。', clan: 'ping', home: 'zhuo' });
+  assert.strictEqual(s.player.zi, '子遠遠遠'); assert.strictEqual(s.player.hao, '涿縣快刀');
+  var o = E.compact(s), bg = o['我的背景'];
+  assert.ok(bg && bg['字'] === '子遠遠遠' && bg['志向'] === '守護鄉里' && /大水/.test(bg['生平']), JSON.stringify(bg));
+  assert.ok(/不改世界書年表/.test(o['背景規則']) && /稱字/.test(o['背景規則']));
+  assert.ok(!bg['家世'], '尋常人家不必附家世');
+});
+t('背景：生平最多 200 字；沒填背景就不附', function () {
+  var s = withBg({ bio: new Array(300).join('甲') });
+  assert.strictEqual(s.player.bio.length, 200);
+  var o = E.compact(fresh()); assert.ok(!o['我的背景'] && !o['背景規則']);
+});
+t('背景：籍貫只收地圖上的城，開局地點照出身', function () {
+  var ids = XX.CITIES.map(function (c) { return c.id; });
+  var s = withBg({ home: ids[0] }); assert.strictEqual(s.player.home, ids[0]); assert.ok(/涿/.test(s.place));
+  assert.ok(E.cityById(ids[0]) && /・/.test(E.compact(s)['我的背景']['籍貫']));
+  s = withBg({ home: '火星' }); assert.strictEqual(s.player.home, '');
+});
+t('背景：家世影響起始錢、名望、德望與天賦上限', function () {
+  var base = withBg({ clan: 'ping' }).money;
+  var hao = withBg({ clan: 'hao' }); assert.strictEqual(hao.money, Math.round(base * 1.5)); assert.strictEqual(hao.fame, 5);
+  var pin = withBg({ clan: 'pin' }); assert.strictEqual(pin.money, Math.round(base * 0.5)); assert.strictEqual(pin.virtue, 3);
+  assert.strictEqual(E.bgMoney(base, 'luo'), Math.round(base * 0.7));
+  var r = E.rollStats('youxia'), s1 = E.create({ name: '甲', gender: '男', origin: 'youxia', stats: r.stats, pot: JSON.parse(JSON.stringify(r.pot)), trait: '無', bg: { clan: 'gu' } }, 'c');
+  XX.STATS.forEach(function (k) { assert.strictEqual(s1.player.pot[k], Math.min(100, r.pot[k] + 3)); });
+  assert.ok(/孤兒/.test(E.compact(s1)['我的背景']['家世']));
+});
+t('背景：傳家物是一般物品，天下唯一或御賜之物不收', function () {
+  var s = withBg({ heir: { name: '祖父的銅鏡', cat: '雜物', desc: '背面刻著家訓' } });
+  var it = E.findItem(s, '祖父的銅鏡'); assert.ok(it && it.from === '傳家' && it.cat === '雜物' && !it.uq);
+  ['青釭劍', '傳國玉璽', '赤兔馬', '御賜金印', '天子詔書'].forEach(function (n) {
+    assert.ok(E.heirErr(n), n + ' 應該被擋');
+    assert.ok(!E.findItem(withBg({ heir: { name: n, cat: '兵器' } }), n), n + ' 不應入帳');
+  });
+  assert.strictEqual(E.heirErr('祖傳環首刀'), '');
+  assert.strictEqual(E.findItem(withBg({ heir: { name: '怪東西', cat: '藥材' } }), '怪東西').cat, '雜物');
+});
+t('背景：進階創角也套用背景', function () {
+  var F = XX.ADV.F, k = Object.keys(F)[0], st = E.rollStats('youxia');
+  var s = E.migrate(E.create({ name: '乙', gender: '女', stats: st.stats, pot: st.pot, trait: '無', bg: { zi: '文姬', clan: 'hao', aim: '求學問道' },
+    adv: { title: '測試', fac: k, rank: 0, place: F[k].place, money: 1000, age: 20, items: [], arts: [] } }, 'c2'));
+  assert.strictEqual(s.player.zi, '文姬'); assert.strictEqual(s.money, 1500); assert.strictEqual(s.fame, 5);
 });
 
 console.log((n - fail) + '/' + n + ' 通過');

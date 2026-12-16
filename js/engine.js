@@ -155,8 +155,40 @@ XX.engine = (function () {
       p.who = x[1]; p.age = x[2]; p.ageAt = s.time.year; p.sex = x[3]; p.rel = x[4]; p.favor = x[5]; p.desc = x[6]; p.where = o.place;
     });
     log(s, '以「' + o.name + '」的身分踏入亂世。');
+    applyBg(s, c.bg);
     addRels(s, c.rels);
     return s;
+  }
+  /* ---------- 創角背景（資料在 js/data/bg.js）---------- */
+  function clanOf(id) { return (XX.CLANS || []).filter(function (x) { return x.id === id; })[0] || null; }
+  /* 家世對起始錢的影響，創角確認畫面也用 */
+  function bgMoney(money, clan) { var c = clanOf(clan); return Math.round((money || 0) * (c ? c.money : 1)); }
+  /* 傳家物名稱檢查：回傳錯誤訊息或空字串 */
+  function heirErr(name) {
+    var n = String(name || '').trim();
+    if (!n) return '';
+    if (WUNIQ.test(n)) return '「' + n + '」是天下唯一之物，不能當傳家物';
+    if (XX.HEIR_BAN && XX.HEIR_BAN.test(n)) return '御賜、印綬、詔書這類東西不能當傳家物';
+    return '';
+  }
+  /* b＝{ zi, hao, bio, aim, clan, home, heir:{ name, cat, desc } }；home 是地圖上的城 id */
+  function applyBg(s, b) {
+    if (!b) return;
+    var p = s.player, cut = function (v, n) { return String(v || '').replace(/\s+/g, ' ').trim().slice(0, n); };
+    p.zi = cut(b.zi, 4); p.hao = cut(b.hao, 8); p.bio = cut(b.bio, 200); p.aim = cut(b.aim, 20);
+    var hc = b.home && cityById(b.home); p.home = hc ? hc.id : '';
+    var c = clanOf(b.clan);
+    if (c) {
+      p.clan = c.id;
+      s.money = bgMoney(s.money, c.id); s.fame += c.fame; s.virtue += c.virtue;
+      if (c.pot) STATS().forEach(function (k) { p.pot[k] = Math.min(100, (p.pot[k] || 0) + c.pot); });
+    }
+    var h = b.heir || {}, hn = cut(h.name, 10).replace(/[【】「」]/g, '');
+    if (hn && !heirErr(hn) && !findItem(s, hn)) {
+      s.items.push({ name: hn, cat: (XX.HEIR_CATS || []).indexOf(h.cat) >= 0 ? h.cat : '雜物', n: 1, desc: cut(h.desc, 30) || '家傳之物', from: '傳家', look: '' });
+    }
+    if (p.zi) log(s, '字' + p.zi + '。');
+    if (c && c.id !== 'ping') log(s, '出身' + c.name + '。');
   }
   /* 開局親友：[{ name, tie, note, age }]，依 XX.TIES 給初始好感與關係 */
   function addRels(s, rels) {
@@ -178,6 +210,7 @@ XX.engine = (function () {
     s.arts = (a.arts || []).map(artRec);
     s.items = (a.items || []).map(itemRec);
     log(s, '以「' + s.player.ident + '」的身分踏入亂世。');
+    applyBg(s, c.bg);
     if (a.mentor) {
       var p = npc(s, a.mentor.name);
       if (p) { p.who = a.mentor.who; p.rel = '師徒'; p.favor = 30; p.where = s.place; if (a.mentor.age) { p.age = a.mentor.age; p.ageAt = s.time.year; } }
@@ -858,6 +891,17 @@ XX.engine = (function () {
       '傷': s.hurt, '地點': s.place || '未定', '時間': timeLabel(s),
       '數值規則': '錢用 money 事件（五銖錢），不要把錢當物品；這個官階每回合錢的收入上限' + cashCap(s) + '、功績上限' + meritCap(s) + '，超過不入帳；兵馬增減用 troops（正數增加、負數折損，都由玩家確認才算）；n 是這回合新發生的變化，不是剩下的人數，面板上的兵力已經是現況，不要為了對齊人數再送一筆；官職、主公只能由玩家接受 offer 或按【升遷】改變，劇情不得自行寫玩家升官；五維成長只送 exp 事件，由面板決定加多少'
     };
+    var bg = {};
+    if (p.zi) bg['字'] = p.zi;
+    if (p.hao) bg['綽號'] = p.hao;
+    var home = p.home && cityById(p.home); if (home) bg['籍貫'] = cityLabel(home, s);
+    var cl = clanOf(p.clan); if (cl && cl.id !== 'ping') bg['家世'] = cl.name + '：' + cl.desc;
+    if (p.aim) bg['志向'] = p.aim;
+    if (p.bio) bg['生平'] = p.bio;
+    if (Object.keys(bg).length) {
+      o['我的背景'] = bg;
+      o['背景規則'] = '背景是玩家自述的過去，只當人物來歷與動機，不改世界書年表與名人行程；生平提到的名人只算傳聞或一面之緣，對方未必記得；有字時，敬重玩家的人稱字，上對下或無禮才直呼其名；志向只影響劇情給的機會，不替玩家做決定';
+    }
     o['合戰規則'] = '正式合戰（兩軍交鋒、攻城守城、參加大戰）只由玩家按【出征】、由面板判定勝負與傷亡；劇情裡的大軍交戰寫到兩軍對峙、準備就緒為止，不得自行寫出勝負，也不要用 troops、merit 記大戰的傷亡與戰功；單挑、小衝突照常描寫，本人傷勢用 hurt，零星折損可用 troops 負數';
     var hc = cityOf(s.place); if (hc) o['所在城'] = cityLabel(hc, s) + '（' + hc.t + '，屬' + (ownersAt(s.time.year, s.time.month)[hc.id] || '漢') + '）';
     if (s.world.news && s.world.news.length) o['近來天下事'] = s.world.news.slice(-4);
@@ -902,6 +946,6 @@ XX.engine = (function () {
     promoParts: promoParts, promote: promote, deathP: deathP, advance: advance,
     cityById: cityById, cityOf: cityOf, absNow: absNow, zhouOf: zhouOf, cityLabel: cityLabel, route: route, ownersAt: ownersAt,
     morale: morale, warsOpen: warsOpen, battlePlan: battlePlan, battle: battle, battleDays: battleDays,
-    compact: compact, pool: pool, log: log, findItem: findItem, uniqMove: uniqMove, isExtra: isExtra, renameNpc: renameNpc
+    compact: compact, pool: pool, bgMoney: bgMoney, heirErr: heirErr, clanOf: clanOf, log: log, findItem: findItem, uniqMove: uniqMove, isExtra: isExtra, renameNpc: renameNpc
   };
 })();

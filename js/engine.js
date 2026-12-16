@@ -830,15 +830,17 @@ XX.engine = (function () {
     }
     var where = opt.where || s.place || '';
     var wname = pl.war ? XX.TIMELINE.filter(function (e) { return e.id === pl.war.id; })[0].name : '';
-    if (pl.war) { setBroken(s, pl.war.id, true); s.world.warRes = s.world.warRes || {}; s.world.warRes[pl.war.id] = '大局' + (big ? pl.war.me.name : pl.war.them.name) + '得勝'; }
+    /* 大局結果和演義相同（我方是演義勝方且贏、或是演義敗方且輸）就照常觸發年表事件；偏離演義才標成前提已破 */
+    var asHist = pl.war ? (big === ((opt.side ? 1 : 0) === XX.WARS[pl.war.id].win)) : true;
+    if (pl.war && !asHist) { setBroken(s, pl.war.id, true); s.world.warRes = s.world.warRes || {}; s.world.warRes[pl.war.id] = '大局' + (big ? pl.war.me.name : pl.war.them.name) + '得勝'; }
     log(s, '出征' + (wname ? '「' + wname + '」' : '') + '：率' + pl.n + '人迎戰' + pl.foe.name + '（約' + pl.foe.n + '人），' + grade +
       (pl.war ? '；大局' + (big ? pl.war.me.name : pl.war.them.name) + '得勝' : '') + '。折損' + loss + '，功績+' + merit + (fame ? '，名望' + (fame > 0 ? '+' : '') + fame : '') + (hurt ? '，本人' + hurt : '') + '。');
-    if (pl.war) log(s, '年表「' + wname + '」因你參戰，前提已破，屆時不照演義發生。');
+    if (pl.war) log(s, asHist ? '年表「' + wname + '」的大局與演義相同，屆時照常發生。' : '年表「' + wname + '」因你參戰，前提已破，屆時不照演義發生。');
     var days = battleDays(pl.n, pl.foe.n, pl.war), fired = died ? [] : days >= 30 ? advance(s, 'month', 1) : advance(s, 'day', days);
     return {
       days: days, dur: daysLabel(days), grade: grade, win: win, p: Math.round(pl.p * 100), t: pl.t, tac: pl.tac, n: pl.n, loss: loss, left: s.troops, foe: pl.foe, foeLoss: foeLoss,
       merit: merit, fame: fame, hurt: hurt, died: died, morale: [mo0, s.morale], exps: exps, where: where, fired: fired,
-      war: pl.war ? { id: pl.war.id, name: wname, me: pl.war.me, them: pl.war.them, won: big } : null
+      war: pl.war ? { id: pl.war.id, name: wname, me: pl.war.me, them: pl.war.them, won: big, broken: !asHist } : null
     };
   }
 

@@ -146,23 +146,51 @@ t('出征：地形與戰法有影響（堅守守城較強、衝陣看武力）',
   s.player.stats['武力'] = 30; var c2 = E.battlePlan(s, { foe: foe, t: '平原', tac: 'charge' }).p;
   assert.ok(c1 > c2);
 });
-t('出征：參加演義大戰後該事件前提已破，觸發時帶上大局結果', function () {
+t('出征：參加演義大戰，大局照演義就照常發生', function () {
   var s = fresh(); s.troops = 300; s.time.month = 4; s.place = '豫州潁川長社';
   var open = E.warsOpen(s); assert.ok(open.some(function (w) { return w.id === 't184d' && w.near; }), JSON.stringify(open.map(function (w) { return w.id; })));
   var r = E.battle(s, { war: 't184d', side: 0, tac: 'raid' });
   assert.ok(r.war && r.war.name === '長社火攻');
-  assert.ok(E.isBroken(s, { id: 't184d' }));
+  assert.strictEqual(r.war.won, true); assert.strictEqual(r.war.broken, false);
+  assert.ok(!E.isBroken(s, { id: 't184d' }));
   E.advance(s, 'month', 2);
+  var line = s.world.news.filter(function (x) { return /長社火攻/.test(x); })[0];
+  assert.ok(line && !/前提「/.test(line) && /夜縱大火/.test(line), line);
+});
+/* 大局偏離演義：大軍站在演義敗方，換種子重打到翻盤為止 */
+function flipped(war, side, troops, month, place) {
+  for (var k = 1; k < 400; k++) {
+    var X = load(1000 + k).engine, r0 = X.rollStats('youxia'), s = X.migrate(X.create({ name: 'a', gender: '男', origin: 'youxia', stats: r0.stats, pot: r0.pot, trait: '無' }, 'c'));
+    s.troops = troops; s.time.month = month; s.place = place; s.player.stats['統率'] = 90;
+    var r = X.battle(s, { war: war, side: side, tac: 'front' });
+    if (r.war.broken) return { X: X, s: s, r: r };
+  }
+  throw new Error('找不到翻盤的一局');
+}
+t('出征：大局偏離演義時事件前提已破，觸發時帶上大局結果', function () {
+  var o = flipped('t184d', 1, 60000, 4, '豫州潁川長社'), X = o.X, s = o.s;
+  assert.ok(X.isBroken(s, { id: 't184d' })); assert.strictEqual(o.r.war.won, true);
+  X.advance(s, 'month', 2);
   var line = s.world.news.filter(function (x) { return /長社火攻/.test(x); })[0];
   assert.ok(line && /前提「/.test(line) && /大局/.test(line), line);
 });
 t('參戰改變大局後，之後照常觸發的事件會提醒以當下局勢為準', function () {
-  var s = fresh(); s.troops = 50; s.time.year = 184; s.time.month = 9; s.place = '冀州鉅鹿郡廣宗';
-  var f = E.battle(s, { war: 't184f', side: 1, tac: 'front' }).fired; while (s.time.year * 12 + s.time.month < 184 * 12 + 12) f = f.concat(E.advance(s, 'month', 1));
+  var o = flipped('t184f', 1, 80000, 9, '冀州鉅鹿郡廣宗'), X = o.X, s = o.s, f = o.r.fired;
+  while (s.time.year * 12 + s.time.month < 184 * 12 + 12) f = f.concat(X.advance(s, 'month', 1));
   var gz = f.filter(function (x) { return x.id === 't184f'; })[0], gy = f.filter(function (x) { return x.id === 't184h'; })[0];
   assert.ok(gz && gz.broken && gz.res, '廣宗之戰要帶大局結果');
   assert.ok(gy && !gy.broken && gy.prior.indexOf('張角病死・廣宗大捷') >= 0, '改元中平要提醒先前大事已改變');
   assert.ok(s.world.news.some(function (n) { return n.indexOf('改元中平') >= 0 && n.indexOf('以當下局勢為準') >= 0; }));
+});
+t('出征：16 人幫官軍打廣宗，張角病死・廣宗大捷照常觸發', function () {
+  var s = fresh(); s.troops = 16; s.time.month = 9; s.place = '冀州鉅鹿郡廣宗';
+  var f = E.battle(s, { war: 't184f', side: 0, tac: 'front' }).fired; f = f.concat(E.advance(s, 'month', 1));
+  var gz = f.filter(function (x) { return x.id === 't184f'; })[0];
+  assert.ok(gz && !gz.broken, JSON.stringify(gz));
+});
+t('進階開局：幽州義勇不提幽州募兵榜與程遠志', function () {
+  var txt = fs.readFileSync(path.join(root, 'js/data/adv.js'), 'utf8').match(/'幽州義勇'[\s\S]*?events:[^\n]*/)[0];
+  assert.ok(!/招募榜|程遠志/.test(txt), txt);
 });
 t('出征：大戰不在時間窗內就不能參加', function () {
   var s = fresh(); s.troops = 300;

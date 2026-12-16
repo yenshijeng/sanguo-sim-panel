@@ -1413,7 +1413,7 @@
       if (w) {
         h += '<div class="fld"><label>加入哪一方</label><div class="chips">' + w.sides.map(function (sd, i) {
           return chip('bside', i, st.side === i, esc(sd[0]) + ' <small>主將' + esc(sd[1]) + '・約 ' + sd[2] + ' 人</small>');
-        }).join('') + '</div><p class="small">參戰後，這場演義大戰的前提就破了：大局勝負由面板擲骰（大局勝算約 ' + Math.round(pl.war.p * 100) + '%），之後不照演義發生。你這一部迎戰' + esc(pl.foe.lead) + '（約 ' + pl.foe.n + ' 人）。</p></div>';
+        }).join('') + '</div><p class="small">大局勝負由面板擲骰（我方大局勝算約 ' + Math.round(pl.war.p * 100) + '%；你的兵馬佔我方越多，越能左右戰局）。結果與演義相同就照常發生，偏離演義則前提已破，之後依新局勢推演。你這一部迎戰' + esc(pl.foe.lead) + '（約 ' + pl.foe.n + ' 人）。</p></div>';
         if (ow && !ow.near) h += '<p class="red">離戰場約 ' + ow.dist + ' 個月路程，趕不上。先動身前往' + esc((E.cityById(w.city) || {}).n || '') + '。</p>';
       } else {
         h += '<div class="fld"><label>敵軍</label><div class="inrow"><input id="bfN" maxlength="16" value="' + esc(st.foeName) + '" placeholder="例如：黃巾賊眾"><input id="bfC" type="number" min="1" value="' + st.foeN + '" style="max-width:7em" title="敵軍兵力"></div>' +
@@ -1447,7 +1447,7 @@
         '（約' + r.foe.n + '人' + (r.foe.lead ? '，' + r.foe.lead : '') + '），採' + tac + '。面板判定：' + r.grade + (m ? '；大局' + (m.won ? m.me.name : m.them.name) + '得勝' : '') +
         '。我軍折損' + r.loss + '人（剩' + r.left + '），敵軍折損約' + r.foeLoss + '人；功績+' + r.merit + (r.fame ? '，名望' + (r.fame > 0 ? '+' : '') + r.fame : '') + '，士氣' + r.morale[0] + '→' + r.morale[1] +
         (r.exps.length ? '，' + r.exps.join('、') : '') + (r.hurt ? '；我' + r.hurt : '') + (r.died ? '；我戰死沙場' : '') + '。' +
-        (m ? '演義的「' + m.name + '」因我參戰，前提已破，之後的局勢依這個結果推演。' : '') + (r.fired.length ? '期間天下大事：' + firedTxt(r.fired) : '') +
+        (m ? (m.broken ? '演義的「' + m.name + '」因我參戰，前提已破，之後的局勢依這個結果推演。' : '大局與演義的「' + m.name + '」相同，這件大事照常發生。') : '') + (r.fired.length ? '期間天下大事：' + firedTxt(r.fired) : '') +
         '請描寫這場合戰的經過，不改變勝負與數字；戰果、傷亡、功績、我的傷勢與時間面板已算好，不要再送 merit、troops、hurt、time、exp、fame；陣前單挑與個人交手可以描寫，但結果要和面板一致。', pre, ['merit', 'troops', 'hurt', 'time', 'exp', 'fame']);
     }
     draw();

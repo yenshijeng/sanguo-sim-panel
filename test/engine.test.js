@@ -350,5 +350,20 @@ t('搭配：來歷銜接寫進角色並附給 AI', function () {
   assert.ok(/混進盧植門下/.test(E.compact(s)['我的背景']['來歷']));
 });
 
+t('小修：涼州豪強徵的是你家的馬；已有密信不再給送密信的開局事件', function () {
+  assert.ok(XX.ADV.F['涼州豪強'].events.every(function (t) { return !/你的好馬/.test(t); }));
+  assert.ok(/你家的馬/.test(XX.ADV.F['涼州豪強'].events[0]));
+  var tp = E.advEvents('taiping', '太平道'); assert.ok(tp.length && tp.every(function (x) { return !/密信/.test(x.t); }));
+  assert.strictEqual(tp[0].i, 1, '保留原序號');
+  var other = E.advEvents('youxia', '太平道'); assert.strictEqual(other.length, XX.ADV.F['太平道'].events.length);
+  Object.keys(XX.ADV.F).forEach(function (k) { XX.ORIGINS.forEach(function (o) { assert.ok(E.advEvents(o.id, k).length > 0, o.id + '/' + k); }); });
+});
+t('小修：豪族商家起始錢有下限，其他勢力照出身的一半', function () {
+  var tp = XX.ORIGINS.filter(function (o) { return o.id === 'taiping'; })[0].money;
+  assert.strictEqual(E.advMoney(tp, '豪族商家', 0), 20000);
+  assert.strictEqual(E.advMoney(60000, '豪族商家', 1), 30000 + XX.ADV.MONEY_PT);
+  assert.strictEqual(E.advMoney(3000, '在野', 0), 1500);
+});
+
 console.log((n - fail) + '/' + n + ' 通過');
 process.exit(fail ? 1 : 0);

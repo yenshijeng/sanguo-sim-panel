@@ -1319,8 +1319,9 @@
           (c.id === 'debt' && a.costs.debt ? '<input id="aDebt" maxlength="12" value="' + esc(a.debt) + '" placeholder="債主是誰（例如：鄉中豪強）">' : '') + '</p>';
       }).join('') + '<p class="small">代價最多換 ' + XX.ADV.GAIN_MAX + ' 點。</p>';
     } else if (st === 5) {
-      var evs = aFac() ? aFac().events : [];
-      h += '<div class="chips" style="flex-direction:column;align-items:stretch">' + evs.map(function (t, i) { return chip('aev', i, a.ev === i, esc(t)); }).join('') + chip('aev', 'c', a.ev === 'c', '自己寫') + '</div>' +
+      var evs = E.advEvents(a.bg, a.fac);
+      if (a.ev !== 'c' && evs.length && !evs.some(function (x) { return x.i === a.ev; })) a.ev = evs[0].i;
+      h += '<div class="chips" style="flex-direction:column;align-items:stretch">' + evs.map(function (x) { return chip('aev', x.i, a.ev === x.i, esc(x.t)); }).join('') + chip('aev', 'c', a.ev === 'c', '自己寫') + '</div>' +
         (a.ev === 'c' ? '<div class="fld"><textarea id="aEvText" maxlength="150" rows="3" style="width:100%;box-sizing:border-box;resize:vertical" placeholder="最多 150 字">' + esc(a.evText) + '</textarea></div>' : '');
     } else if (st === 6) {
       var S2 = aStats();
@@ -1361,7 +1362,12 @@
     modal(h);
     bindAdv();
   }
-  function advEvent() { var a = cc.a, f = aFac(); return a.ev === 'c' ? a.evText : f ? f.events[a.ev | 0] : ''; }
+  function advEvent() {
+    var a = cc.a; if (a.ev === 'c') return a.evText;
+    var evs = E.advEvents(a.bg, a.fac), x = evs.filter(function (e) { return e.i === (a.ev | 0); })[0] || evs[0];
+    if (x) a.ev = x.i;
+    return x ? x.t : '';
+  }
   function advKeep() {
     keep();
     var a = cc.a, v;
@@ -1419,7 +1425,7 @@
       title: a.title || o.name, fac: a.fac, rank: r[2], office: r[3], lord: f.lord || '',
       mentor: m ? { name: m[0], who: m[1], age: m[2] } : null,
       enemy: a.costs.enemy ? a.enemy : '', debt: a.costs.debt ? a.debt : '', hurt: !!a.costs.hurt, ill: !!a.costs.ill,
-      age: o.age, money: Math.round(o.money / 2) + (a.mpt | 0) * XX.ADV.MONEY_PT, place: f.place || o.place,
+      age: o.age, money: E.advMoney(o.money, a.fac, a.mpt), place: f.place || o.place,
       items: o.items, arts: o.arts
     };
   }

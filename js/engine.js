@@ -171,6 +171,18 @@ XX.engine = (function () {
     if (XX.HEIR_BAN && XX.HEIR_BAN.test(n)) return '御賜、印綬、詔書這類東西不能當傳家物';
     return '';
   }
+  /* 進階創角的起始錢：出身的一半，勢力有下限的照下限（豪族商家家財萬貫），再加點數換的錢 */
+  function advMoney(originMoney, fac, mpt) {
+    var f = (XX.ADV.F || {})[fac] || {};
+    return Math.max(f.minMoney || 0, Math.round((originMoney || 0) / 2)) + (mpt | 0) * XX.ADV.MONEY_PT;
+  }
+  /* 進階創角可選的開局事件 [{ i 原序號, t 文字 }]：出身已帶著密信，就不再給勢力的送密信事件 */
+  function advEvents(origin, fac) {
+    var f = (XX.ADV.F || {})[fac], o = XX.ORIGINS.filter(function (x) { return x.id === origin; })[0];
+    if (!f) return [];
+    var hasLetter = !!(o && (o.items || []).some(function (it) { return /密信/.test(it[0]); }));
+    return f.events.map(function (t, i) { return { i: i, t: t }; }).filter(function (x) { return !(hasLetter && /密信/.test(x.t)); });
+  }
   /* 出身與勢力相不相符（勢力頁標「建議」用） */
   function facFit(origin, fac) { var f = (XX.FAC_FIT || {})[fac]; return f === '*' || (Array.isArray(f) && f.indexOf(origin) >= 0); }
   /* 不相符時預填的「來歷銜接」 */
@@ -969,6 +981,6 @@ XX.engine = (function () {
     promoParts: promoParts, promote: promote, deathP: deathP, advance: advance,
     cityById: cityById, cityOf: cityOf, absNow: absNow, zhouOf: zhouOf, cityLabel: cityLabel, route: route, ownersAt: ownersAt,
     morale: morale, warsOpen: warsOpen, battlePlan: battlePlan, battle: battle, battleDays: battleDays,
-    compact: compact, pool: pool, bgMoney: bgMoney, heirErr: heirErr, clanOf: clanOf, facFit: facFit, bridgeHint: bridgeHint, clanBans: clanBans, log: log, findItem: findItem, uniqMove: uniqMove, isExtra: isExtra, renameNpc: renameNpc
+    compact: compact, pool: pool, bgMoney: bgMoney, heirErr: heirErr, clanOf: clanOf, facFit: facFit, bridgeHint: bridgeHint, clanBans: clanBans, advMoney: advMoney, advEvents: advEvents, log: log, findItem: findItem, uniqMove: uniqMove, isExtra: isExtra, renameNpc: renameNpc
   };
 })();

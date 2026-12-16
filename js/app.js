@@ -1443,7 +1443,7 @@
       var tac = XX.TACTICS.filter(function (x) { return x.id === r.tac; })[0].name, m = r.war;
       toast(r.grade + (m ? '；大局' + (m.won ? m.me.name : m.them.name) + '得勝' : ''));
       if (window.SGMusic) SGMusic.battle(!!(r.died || r.hurt === '重傷' || r.hurt === '瀕死' || m));
-      act('【出征】' + (m ? '參加「' + m.name + '」，加入' + m.me.name + '（主將' + m.me.lead + '），' : '') + '在' + (r.where || '戰場') + '（' + r.t + '）歷時' + r.dur + '，率兵' + r.n + '人迎戰' + r.foe.name +
+      act('【出征】' + (m ? '參加「' + m.name + '」，加入' + m.me.name + '（主將' + m.me.lead + '），' : '') + '在' + (r.where || '戰場') + '（' + String(r.t).replace(/（(.+?)）/, '・$1') + '）歷時' + r.dur + '，率兵' + r.n + '人迎戰' + r.foe.name +
         '（約' + r.foe.n + '人' + (r.foe.lead ? '，' + r.foe.lead : '') + '），採' + tac + '。面板判定：' + r.grade + (m ? '；大局' + (m.won ? m.me.name : m.them.name) + '得勝' : '') +
         '。我軍折損' + r.loss + '人（剩' + r.left + '），敵軍折損約' + r.foeLoss + '人；功績+' + r.merit + (r.fame ? '，名望' + (r.fame > 0 ? '+' : '') + r.fame : '') + '，士氣' + r.morale[0] + '→' + r.morale[1] +
         (r.exps.length ? '，' + r.exps.join('、') : '') + (r.hurt ? '；我' + r.hurt : '') + (r.died ? '；我戰死沙場' : '') + '。' +

@@ -252,7 +252,7 @@ t('升遷：回傳期間觸發的天下大事', function () {
   assert.ok(r.fired.some(function (x) { return x.id === 't184c'; }), JSON.stringify(r.fired.map(function (x) { return x.id; })));
 });
 t('進階開局：184 年正月的勢力不寫三月以後的事', function () {
-  var F = XX.ADV.F, later = /廣宗前線|左豐|被圍|長社|波才|程遠志|招募榜|黃巾起事|起事的消息/;
+  var F = XX.ADV.F, later = /廣宗前線|左豐|被圍|長社|波才|程遠志|招募榜|黃巾起事|起事的消息|密謀起事/;
   Object.keys(F).forEach(function (k) {
     var f = F[k], txt = k + f.place + f.pitch + f.events.join('') + f.mentors.map(function (m) { return m[1]; }).join('');
     assert.ok(!later.test(txt.replace(/三月朝廷命將討賊[^。]*。/, '')), k + '：' + txt);

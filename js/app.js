@@ -1595,11 +1595,34 @@
   }
 
   /* ---------- 地圖（第一階段只看：位置、路程、勢力歸屬）---------- */
+  /* 底圖：宣紙紋理、海、大河、淡淡的州名；全部放在城點與道路下面，不接受點擊 */
+  function mapBase(W, H) {
+    var B = XX.MAP_BASE; if (!B) return '';
+    var pts = function (a) { return a.map(function (p) { return p[0] + ',' + p[1]; }).join(' '); };
+    var curve = function (a) {   /* 用中點連二次曲線，讓河道圓順一點 */
+      var d = 'M' + a[0][0] + ',' + a[0][1];
+      for (var i = 1; i < a.length - 1; i++) d += ' Q' + a[i][0] + ',' + a[i][1] + ' ' + (a[i][0] + a[i + 1][0]) / 2 + ',' + (a[i][1] + a[i + 1][1]) / 2;
+      var z = a[a.length - 1]; return d + ' L' + z[0] + ',' + z[1];
+    };
+    var g = '<defs><filter id="mpPaper" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="3" seed="7"/>' +
+      '<feColorMatrix values="0 0 0 0 .78  0 0 0 0 .7  0 0 0 0 .55  0 0 0 .09 0"/></filter>' +
+      '<filter id="mpInk"><feTurbulence type="fractalNoise" baseFrequency=".05" numOctaves="2" seed="3"/><feDisplacementMap in="SourceGraphic" scale="4"/><feGaussianBlur stdDeviation=".6"/></filter></defs>' +
+      '<g class="mbase" pointer-events="none"><rect width="' + W + '" height="' + H + '" fill="#141a1e"/>' +
+      '<polygon points="' + pts(B.sea.concat([[W, H], [W, 0]])) + '" fill="#0c1216"/>' +
+      '<polyline points="' + pts(B.sea) + '" fill="none" stroke="#6d6655" stroke-width="2.2" stroke-opacity=".5" filter="url(#mpInk)"/>';
+    B.rivers.forEach(function (r) { g += '<path d="' + curve(r[1]) + '" fill="none" stroke="#4f6f80" stroke-width="' + (r[0] === '長江' || r[0] === '黃河' ? 3.4 : 2.2) + '" stroke-opacity=".45" stroke-linecap="round" filter="url(#mpInk)"/>'; });
+    var zs = {}; XX.CITIES.forEach(function (c) { var z = E.zhouOf(c, S); (zs[z] = zs[z] || []).push(c); });
+    Object.keys(zs).forEach(function (z) {
+      var a = zs[z], x = 0, y = 0; a.forEach(function (c) { x += c.x; y += c.y; }); x /= a.length; y /= a.length;
+      g += '<text x="' + Math.round(x) + '" y="' + Math.round(y + 9) + '" class="zh">' + esc(z) + '</text>';
+    });
+    return g + '<rect width="' + W + '" height="' + H + '" filter="url(#mpPaper)"/></g>';
+  }
   function openMap() {
     var own = E.ownersAt(S ? S.time.year : 184, S ? S.time.month : 1), here = S ? E.cityOf(S.place) : null, sel = here ? here.id : '';
     var W = 660, H = 570, X = function (c) { return c.x; }, Y = function (c) { return c.y; };
     function draw() {
-      var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" class="map">';
+      var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" class="map">' + mapBase(W, H);
       XX.ROADS.forEach(function (r) { var a = E.cityById(r[0]), b = E.cityById(r[1]); svg += '<line x1="' + X(a) + '" y1="' + Y(a) + '" x2="' + X(b) + '" y2="' + Y(b) + '"' + (r[2] > 1 ? ' class="far"' : '') + '/>'; });
       XX.CITIES.forEach(function (c) {
         var col = XX.OWNER_COLOR[own[c.id]] || '#888', x = X(c), y = Y(c);

@@ -228,7 +228,7 @@ h4 small{color:var(--dim);font-weight:400}
 .chips.col button{text-align:left;border-radius:8px;padding:6px 10px}
 .m-box .red{color:var(--red)}.m-box .gold{color:var(--gold)}
 svg.map{width:100%;height:auto;background:#0f1418;border:1px solid var(--line);border-radius:8px;display:block}
-svg.map line{stroke:#3a4650;stroke-width:1.2}svg.map line.far{stroke-dasharray:4 3}
+svg.map .zh{fill:#c9b88f;fill-opacity:.1;font:600 30px var(--serif,serif);text-anchor:middle;letter-spacing:4px}svg.map line{stroke:#3a4650;stroke-width:1.2}svg.map line.far{stroke-dasharray:4 3}
 svg.map .cty{cursor:pointer}svg.map .cty text{fill:var(--ink);font-size:11px;paint-order:stroke;stroke:#0f1418;stroke-width:3px}
 svg.map .cty.sel circle:not(.me){stroke:var(--ink);stroke-width:2}svg.map .me{fill:none;stroke:var(--gold);stroke-width:2}
 .legend{display:flex;flex-wrap:wrap;gap:4px 12px;margin:8px 0;font-size:13px;color:var(--dim)}

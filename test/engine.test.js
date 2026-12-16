@@ -2,7 +2,7 @@
    在 vm 裡載入資料檔與 engine.js（不需要瀏覽器），跑創角、事件套用、研習、隱居、升遷、地圖、合戰。 */
 var fs = require('fs'), path = require('path'), vm = require('vm'), assert = require('assert');
 var root = path.join(__dirname, '..');
-var FILES = ['ranks', 'stats', 'origins', 'adv', 'bg', 'timeline', 'map', 'wars', 'npcs', 'codex'].map(function (f) { return 'js/data/' + f + '.js'; }).concat(['js/engine.js']);
+var FILES = ['ranks', 'stats', 'origins', 'adv', 'bg', 'start', 'timeline', 'map', 'wars', 'npcs', 'codex'].map(function (f) { return 'js/data/' + f + '.js'; }).concat(['js/engine.js']);
 function load(seed) {
   var ctx = { console: console };
   ctx.window = ctx;
@@ -363,6 +363,23 @@ t('小修：豪族商家起始錢有下限，其他勢力照出身的一半', fu
   assert.strictEqual(E.advMoney(tp, '豪族商家', 0), 20000);
   assert.strictEqual(E.advMoney(60000, '豪族商家', 1), 30000 + XX.ADV.MONEY_PT);
   assert.strictEqual(E.advMoney(3000, '在野', 0), 1500);
+});
+
+/* ---------- 開始畫面：模型提醒 ---------- */
+t('開始畫面：推薦清單有省點數的，平台預設不算省點數', function () {
+  assert.ok(XX.MODEL_REC.length >= 3 && XX.MODEL_REC.some(function (r) { return r.cheap; }));
+  XX.MODEL_REC.forEach(function (r) { assert.ok(r.family && r.line && r.note, JSON.stringify(r)); });
+  assert.ok(!E.modelRec(XX.MODEL_DEFAULT + ' 凌波').cheap);
+});
+t('開始畫面：依目前模型給提醒', function () {
+  assert.strictEqual(E.modelRec(''), null);
+  assert.strictEqual(E.modelRec('DeepSeek V4 Flash 凌波').family, 'DeepSeek V4 Flash');
+  assert.strictEqual(E.modelRec('DeepSeek V4 Pro 凌波'), null, '只有前綴相同的不同模型不算');
+  assert.ok(/讀不到/.test(E.modelTip('')));
+  assert.ok(/省點數模型/.test(E.modelTip('Gemini 3.8 Flash 曙光')));
+  assert.ok(/預設.*點數偏高/.test(E.modelTip('Claude Sonnet 4.5 凌波')));
+  assert.ok(/推薦模型之一/.test(E.modelTip('Claude Opus 5.5 凌波')));
+  assert.ok(/沒有實測/.test(E.modelTip('Mystery 9 星河')));
 });
 
 console.log((n - fail) + '/' + n + ' 通過');

@@ -18,15 +18,10 @@
     else if (d.t === 'tl') { if (S && d.conv === conv) RW.timeline(d); }
     else if (d.t === 'consumed') onConsumed(d.lore || []);
     else if (d.t === 'fillres') { if (d.s && d.s.indexOf('已送出') < 0) toast(d.s); }
-    else if (typeof d.t === 'string' && d.t.indexOf('model:') === 0 && window.LTModelUI) LTModelUI.handle(d);
+    else if (typeof d.t === 'string' && d.t.indexOf('model:') === 0 && window.LTModelUI) { LTModelUI.handle(d); startModelTxt(); }
   });
   /* 頂欄的 AI 模型按鈕（共用模組 js/lt-model-ui.js，宿主端 loader/lt-model.js） */
-  if (window.LTModelUI && !DEMO) LTModelUI.init({ post: post, mount: document.querySelector('.t-tools'), before: document.querySelector('.t-tools [data-a="menu"]'), toast: function (t) { toast(t); }, busy: function () { return busy; }, recommend: [
-    { family: 'Claude Opus 5.5', line: '凌波', note: '最聰明，劇情與記帳最穩，點數最高' },
-    { family: 'Claude Sonnet 4.5', line: '凌波', note: '平台預設，品質與點數平衡' },
-    { family: 'Gemini 3.8 Flash', line: '曙光', note: '點數低、記帳準，實測多件事與錢不夠都處理正確' },
-    { family: 'DeepSeek V4 Flash', line: '凌波', note: '最省點數，長時間遊玩首選，無限卡可用' }
-  ] });
+  if (window.LTModelUI && !DEMO) LTModelUI.init({ post: post, mount: document.querySelector('.t-tools'), before: document.querySelector('.t-tools [data-a="menu"]'), toast: function (t) { toast(t); }, busy: function () { return busy; }, recommend: XX.MODEL_REC });
 
   /* ---------- 存檔 ---------- */
   function key() { return 'conv:' + (conv || 'none'); }
@@ -1025,6 +1020,53 @@
   /* ---------- 創角 ---------- */
   var cc = null;
   function rollTrait(o) { return Math.random() < 0.3 || !o.traits || !o.traits.length ? '無' : o.traits[Math.floor(Math.random() * o.traits.length)]; }
+  /* ---------- 開始畫面：創角之前先選模型、在別的裝置玩過的先輸入同步碼（同步碼做法同墮落者的選職業畫面）---------- */
+  function hasStart() { return !DEMO && !!(window.LTModelUI || CL); }
+  function startModelTxt() {
+    var b = $('stModel'); if (!b || !window.LTModelUI) return;
+    var cur = LTModelUI.current(); b.textContent = '🤖 ' + (cur || '選擇模型'); $('stTip').textContent = E.modelTip(cur);
+  }
+  function openStart() {
+    var h = '<div class="cc"><h3>三國立志傳・開始之前</h3>';
+    if (window.LTModelUI && !DEMO) {
+      h += '<div class="fld"><label>① AI 模型 <small>（LunaTalk 預設的模型點數高；這張卡每回合都要記帳，推薦的模型便宜又穩。之後也能在頂欄換）</small></label>' +
+        '<p><button class="btn" id="stModel" type="button"></button></p><p class="small gold" id="stTip"></p>' +
+        '<ul class="small">' + XX.MODEL_REC.map(function (r) { return '<li><b>' + esc(r.family) + '</b>（' + esc(r.line) + '）' + (r.cheap ? ' <span class="gold">省點數</span>' : '') + '：' + esc(r.note) + '</li>'; }).join('') + '</ul></div>';
+    }
+    if (CL && !DEMO) {
+      h += '<div class="fld"><label>② 在別的裝置玩過？ <small>（輸入同步碼，讀回這張卡的雲端進度；第一次玩可以跳過）</small></label><div id="stCloud"><p class="small">讀取中…</p></div></div>';
+    }
+    h += '<div class="nav"><span class="small">準備好就開始創角。</span><button class="btn pri" id="stGo">開始創角</button></div></div>';
+    modal(h, true);
+    startModelTxt();
+    if ($('stModel')) $('stModel').onclick = function () { LTModelUI.open(); };
+    $('stGo').onclick = function () { cc.started = true; drawCreate(); };
+    if ($('stCloud')) startCloud();
+  }
+  function startCloud() {
+    CL.load().then(function (c) {
+      var box = $('stCloud'); if (!box) return;
+      if (c) {
+        box.innerHTML = '<p class="small">這台裝置已經有同步碼：<b style="letter-spacing:1px">' + esc(LTCloud.fmt(c)) + '</b></p><p><button class="btn" id="stPick">看這張卡的雲端存檔</button></p>';
+        $('stPick').onclick = function () { openCloudPick(openStart); };
+        return;
+      }
+      box.innerHTML = '<p><input id="stIn" maxlength="24" placeholder="同步碼（16 個英數字）" style="width:14em"> <button class="btn" id="stFind">讀取</button></p><p class="small" id="stMsg"></p>';
+      $('stFind').onclick = function () {
+        var nc = LTCloud.norm($('stIn').value), msg = $('stMsg');
+        if (!nc) { msg.textContent = '同步碼格式不對（16 個英數字）'; return; }
+        msg.textContent = '讀取中…';
+        setCloud(nc).then(function () { return CL.list(); }).then(function (r) {
+          cloudCheck();
+          if (!$('stMsg')) return;
+          if (!r.ok) { $('stMsg').textContent = LTCloud.msg(r.err); return; }
+          var n = (r.body.items || []).length;
+          if (!n) { $('stMsg').textContent = '這組同步碼在雲端還沒有這張卡的存檔。同步碼已經記住了，開局後會自動上傳。'; return; }
+          openCloudPick(openStart);
+        }, function () { if ($('stMsg')) $('stMsg').textContent = LTCloud.msg('net'); });
+      };
+    });
+  }
   function openCreate() {
     cc = { mode: 'quick', step: 0, origin: '', name: '', gender: '男', rolls: 3, look: '', outfit: '', st: null, trait: '無' };
     cc.a = advNew(); cc.rels = []; cc.bg = bgNew();
@@ -1039,6 +1081,7 @@
   }
   function traitTxt(n) { var t = XX.TRAITS.filter(function (x) { return x.name === n; })[0]; return n + (t && n !== '無' ? '：' + t.desc : '（沒有特別的專長）'); }
   function drawCreate() {
+    if (cc.step === 0 && !cc.started && hasStart()) return openStart();
     var h = '<div class="cc"><h3>三國立志傳・創角</h3><div class="steps">' + STEPS.map(function (s, i) { return i === cc.step ? '<b>' + s + '</b>' : s; }).join(' ・ ') + '</div>';
     if (cc.step === 0) {
       h += '<p class="small">光和七年（西元 184 年）正月，黃巾將起。選一個出身，就從這裡開始你的一生。</p><div class="cards">' + XX.ORIGINS.map(function (o) {
@@ -1067,7 +1110,7 @@
         relsRow() + bgRows() + '<tr><th>開局</th><td>' + o2.hook + '</td></tr></table>';
     }
     if (cc.step === 0 && CL && !DEMO) h += '<p class="small" style="text-align:center">在別的裝置玩過、想接著玩？<button class="btn sm" id="ccCloud">從雲端載入</button></p>';
-    h += '<div class="nav"><button class="btn" id="ccBack"' + (cc.step ? '' : ' disabled') + '>上一步</button>' +
+    h += '<div class="nav"><button class="btn" id="ccBack"' + (cc.step || hasStart() ? '' : ' disabled') + '>上一步</button>' +
       '<button class="btn pri" id="ccNext">' + (cc.step === 5 ? '開始' : '下一步') + '</button></div></div>';
     modal(h);
     bindCreate();
@@ -1083,7 +1126,7 @@
     };
     bindRels(drawCreate, keep);
     var roll = $('ccRoll'); if (roll) roll.onclick = function () { if (cc.rolls > 0) { cc.rolls--; cc.st = E.rollStats(cc.origin); cc.trait = rollTrait(org()); drawCreate(); } };
-    $('ccBack').onclick = function () { keep(); cc.step--; drawCreate(); };
+    $('ccBack').onclick = function () { keep(); if (!cc.step) { cc.started = false; openStart(); return; } cc.step--; drawCreate(); };
     var ccl = $('ccCloud'); if (ccl) ccl.onclick = function () { openCloudPick(drawCreate); };
     $('ccNext').onclick = function () {
       keep();

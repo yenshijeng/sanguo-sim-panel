@@ -183,6 +183,21 @@ XX.engine = (function () {
     var hasLetter = !!(o && (o.items || []).some(function (it) { return /密信/.test(it[0]); }));
     return f.events.map(function (t, i) { return { i: i, t: t }; }).filter(function (x) { return !(hasLetter && /密信/.test(x.t)); });
   }
+  /* 目前模型（平台顯示的名字，例如「Claude Sonnet 4.5 凌波」）對到哪一筆推薦；對不到回傳 null */
+  function modelRec(cur) {
+    cur = String(cur || '').trim(); if (!cur) return null;
+    return (XX.MODEL_REC || []).filter(function (r) { return cur.indexOf(r.family) === 0 && cur.indexOf(r.line, r.family.length) > 0; })[0] ||
+      (XX.MODEL_REC || []).filter(function (r) { return cur.indexOf(r.family) === 0; })[0] || null;
+  }
+  /* 開始畫面對目前模型的一句提醒 */
+  function modelTip(cur) {
+    if (!String(cur || '').trim()) return '還讀不到目前的模型，可以按上面的按鈕自己選。';
+    var r = modelRec(cur);
+    if (r && r.cheap) return '這是推薦的省點數模型，可以直接開始。';
+    if (String(cur).indexOf(XX.MODEL_DEFAULT || '\u0000') === 0) return '這是 LunaTalk 的預設模型，點數偏高；長時間遊玩建議換成下面標「省點數」的模型。';
+    if (r) return '這是推薦模型之一（' + r.note + '）。';
+    return '這個模型沒有實測過，記帳可能不穩；建議換成下面推薦的模型。';
+  }
   /* 出身與勢力相不相符（勢力頁標「建議」用） */
   function facFit(origin, fac) { var f = (XX.FAC_FIT || {})[fac]; return f === '*' || (Array.isArray(f) && f.indexOf(origin) >= 0); }
   /* 不相符時預填的「來歷銜接」 */
@@ -981,6 +996,6 @@ XX.engine = (function () {
     promoParts: promoParts, promote: promote, deathP: deathP, advance: advance,
     cityById: cityById, cityOf: cityOf, absNow: absNow, zhouOf: zhouOf, cityLabel: cityLabel, route: route, ownersAt: ownersAt,
     morale: morale, warsOpen: warsOpen, battlePlan: battlePlan, battle: battle, battleDays: battleDays,
-    compact: compact, pool: pool, bgMoney: bgMoney, heirErr: heirErr, clanOf: clanOf, facFit: facFit, bridgeHint: bridgeHint, clanBans: clanBans, advMoney: advMoney, advEvents: advEvents, log: log, findItem: findItem, uniqMove: uniqMove, isExtra: isExtra, renameNpc: renameNpc
+    compact: compact, pool: pool, bgMoney: bgMoney, heirErr: heirErr, clanOf: clanOf, facFit: facFit, bridgeHint: bridgeHint, clanBans: clanBans, advMoney: advMoney, advEvents: advEvents, modelRec: modelRec, modelTip: modelTip, log: log, findItem: findItem, uniqMove: uniqMove, isExtra: isExtra, renameNpc: renameNpc
   };
 })();

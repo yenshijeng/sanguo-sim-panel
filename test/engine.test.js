@@ -251,6 +251,15 @@ t('升遷：回傳期間觸發的天下大事', function () {
   var r = E.promote(s); assert.ok(r && Array.isArray(r.fired));
   assert.ok(r.fired.some(function (x) { return x.id === 't184c'; }), JSON.stringify(r.fired.map(function (x) { return x.id; })));
 });
+t('進階開局：184 年正月的勢力不寫三月以後的事', function () {
+  var F = XX.ADV.F, later = /廣宗前線|左豐|被圍|長社|波才|程遠志|招募榜/;
+  Object.keys(F).forEach(function (k) {
+    var f = F[k], txt = k + f.place + f.pitch + f.events.join('') + f.mentors.map(function (m) { return m[1]; }).join('');
+    assert.ok(!later.test(txt.replace(/三月朝廷命將討賊[^。]*。/, '')), k + '：' + txt);
+  });
+  assert.ok(E.cityOf(F['盧植門下'].place).id === 'luoyang');
+  assert.ok(E.cityOf(F['皇甫嵩部曲'].place));
+});
 t('送 AI 的狀態帶士氣、所在城、合戰規則', function () {
   var s = fresh(); var o = E.compact(s);
   assert.ok(/士氣60/.test(o['兵力'])); assert.ok(/涿/.test(o['所在城'])); assert.ok(/【出征】/.test(o['合戰規則']));

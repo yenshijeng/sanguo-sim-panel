@@ -315,5 +315,40 @@ t('背景：進階創角也套用背景', function () {
   assert.strictEqual(s.player.zi, '文姬'); assert.strictEqual(s.money, 1500); assert.strictEqual(s.fame, 5);
 });
 
+/* ---------- 出身與勢力的搭配 ---------- */
+t('搭配：每個勢力都有相符的出身，出身 id 都存在', function () {
+  var ids = XX.ORIGINS.map(function (o) { return o.id; });
+  Object.keys(XX.ADV.F).forEach(function (k) {
+    var f = XX.FAC_FIT[k]; assert.ok(f, k + ' 沒有搭配資料');
+    if (f !== '*') f.forEach(function (o) { assert.ok(ids.indexOf(o) >= 0, k + '：' + o); });
+  });
+  assert.ok(E.facFit('taiping', '太平道') && E.facFit('qishou', '皇甫嵩部曲') && E.facFit('shanggu', '在野'));
+  assert.ok(!E.facFit('taiping', '盧植門下') && !E.facFit('qishou', '幽州義勇'));
+});
+t('搭配：不相符時預填來歷銜接，太平道信徒進官方勢力寫成臥底', function () {
+  assert.strictEqual(E.bridgeHint('youxia', '幽州義勇'), '');
+  assert.ok(/混進盧植門下/.test(E.bridgeHint('taiping', '盧植門下')));
+  assert.ok(!/官家/.test(E.bridgeHint('taiping', '豪族商家')) && /大商號/.test(E.bridgeHint('taiping', '豪族商家')));
+  assert.ok(/涼州金城郡的邊郡騎手.*涿縣/.test(E.bridgeHint('qishou', '幽州義勇')), E.bridgeHint('qishou', '幽州義勇'));
+  Object.keys(XX.ADV.F).forEach(function (k) { XX.ORIGINS.forEach(function (o) {
+    var h = E.bridgeHint(o.id, k); assert.ok(E.facFit(o.id, k) ? h === '' : h.length > 0 && h.length <= 60, o.id + '/' + k + '：' + h);
+  }); });
+});
+t('搭配：家世和出身、勢力打架的不能選', function () {
+  var b = E.clanBans({ o: 'hanmen' }); assert.ok(b.gu && b.hao && !b.pin);
+  b = E.clanBans({ o: 'shanggu' }); assert.ok(b.gu && b.pin && !b.hao);
+  b = E.clanBans({ o: 'shizu' }); assert.ok(b.pin && !b.gu);
+  b = E.clanBans({ o: 'youxia' }); assert.strictEqual(Object.keys(b).length, 0);
+  b = E.clanBans({ o: 'taiping', f: '豪族商家', r: 0, e: 0 }); assert.ok(b.gu && b.pin);
+  b = E.clanBans({ o: 'qishou', f: '涼州豪強', r: 0, e: 0 }); assert.strictEqual(Object.keys(b).length, 0, '部曲可以是窮人');
+  assert.ok(E.clanBans({ o: 'qishou', f: '涼州豪強', r: 2, e: 0 }).gu);
+  assert.ok(E.clanBans({ o: 'qishou', f: '涼州豪強', r: 0, e: 1 }).pin);
+  XX.CLAN_BAN.forEach(function (x) { assert.ok(E.clanOf(x[1]), x[1]); });
+});
+t('搭配：來歷銜接寫進角色並附給 AI', function () {
+  var s = withBg({ bridge: '原是鉅鹿的太平道信徒，奉方中之命混進盧植門下' });
+  assert.ok(/混進盧植門下/.test(E.compact(s)['我的背景']['來歷']));
+});
+
 console.log((n - fail) + '/' + n + ' 通過');
 process.exit(fail ? 1 : 0);

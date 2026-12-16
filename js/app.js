@@ -1090,7 +1090,7 @@
       if (cc.step === 0 && !cc.origin) return toast('請選擇出身');
       if (cc.step === 1 && !cc.name.trim()) return toast('請輸入名字');
       if (cc.step === 3) { var re = relsCheck(org().npcs.map(function (x) { return x[0]; })); if (re) return toast(re); }
-      if (cc.step === 4) { var be = bgCheck(); if (be) return toast(be); }
+      if (cc.step >= 4) { var be = bgCheck(); if (be) return toast(be); }
       if (cc.step < 5) { cc.step++; drawCreate(); return; }
       finishCreate();
     };
@@ -1100,6 +1100,7 @@
   function homeDefault(place) { var c = E.cityOf(place || ''); return c ? c.id : ''; }
   function bgHtml(place) {
     var b = cc.bg; if (!b.home) b.home = homeDefault(place);
+    var ban = bgBans(); if (ban[b.clan]) b.clan = 'ping';
     var cl = E.clanOf(b.clan);
     var opts = XX.ZHOU.map(function (z) {
       var cs = XX.CITIES.filter(function (c) { return (c.zOld || c.z) === z; }); if (!cs.length) return '';
@@ -1109,8 +1110,11 @@
       '<div class="fld"><label>字（選填）與綽號（選填）</label><div class="inrow"><input id="bZi" maxlength="4" value="' + esc(b.zi) + '" placeholder="字，例如：子遠">' +
       '<input id="bHao" maxlength="8" value="' + esc(b.hao) + '" placeholder="綽號，例如：涿縣快刀"></div></div>' +
       '<div class="fld"><label>籍貫</label><select id="bHome">' + opts + '</select><p class="small">籍貫是老家；開局地點仍照出身' + (cc.mode === 'adv' ? '與勢力' : '') + '。</p></div>' +
-      '<div class="fld"><label>家世</label><div class="chips">' + XX.CLANS.map(function (c) { return chip('bclan', c.id, b.clan === c.id, c.name); }).join('') + '</div>' +
-      (cl ? '<p class="small">' + esc(cl.desc) + clanFx(cl) + '</p>' : '') + '</div>' +
+      '<div class="fld"><label>家世</label><div class="chips">' + XX.CLANS.map(function (c) {
+        return ban[c.id] ? '<button disabled title="' + esc(ban[c.id]) + '" style="opacity:.4;cursor:not-allowed">' + c.name + '</button>' : chip('bclan', c.id, b.clan === c.id, c.name);
+      }).join('') + '</div>' +
+      (cl ? '<p class="small">' + esc(cl.desc) + clanFx(cl) + '</p>' : '') +
+      (Object.keys(ban).length ? '<p class="small">不能選：' + Object.keys(ban).map(function (k) { return esc(E.clanOf(k).name + '（' + ban[k] + '）'); }).join('、') + '</p>' : '') + '</div>' +
       '<div class="fld"><label>志向</label><div class="chips">' + XX.AIMS.map(function (t) { return chip('baim', t, b.aim === t, t); }).join('') + chip('baim', 'c', b.aim === 'c', '自己寫') + chip('baim', '', !b.aim, '還沒想好') + '</div>' +
       (b.aim === 'c' ? '<input id="bAimT" maxlength="20" value="' + esc(b.aimText) + '" placeholder="最多 20 字">' : '') + '</div>' +
       '<div class="fld"><label>生平（選填，最多 200 字）</label><textarea id="bBio" maxlength="200" rows="4" style="width:100%;box-sizing:border-box;resize:vertical" placeholder="例如：父親死於大水，由叔父養大，在縣裡當過三年小吏。">' + esc(b.bio) + '</textarea>' +
@@ -1130,7 +1134,8 @@
     return f.length ? '（' + f.join('，') + '）' : '';
   }
   function keepBg() {
-    var b = cc && cc.bg, v; if (!b || !$('bBio')) return;
+    var b = cc && cc.bg, v; if (b && (v = $('aBridge'))) b.bridge = v.value.trim().slice(0, 60);
+    if (!b || !$('bBio')) return;
     if ((v = $('bZi'))) b.zi = v.value.replace(/[\s【】「」]/g, '').slice(0, 4);
     if ((v = $('bHao'))) b.hao = v.value.replace(/[\s【】「」]/g, '').slice(0, 8);
     if ((v = $('bHome'))) b.home = v.value;
@@ -1148,16 +1153,24 @@
     else cc.bg.aim = t.dataset.baim;
     return true;
   }
+  /* 這次創角不能選的家世 { id: 原因 } */
+  function bgBans() {
+    if (cc.mode !== 'adv') return E.clanBans({ o: cc.origin });
+    var a = cc.a; return E.clanBans({ o: a.bg, f: a.fac, r: a.rank, e: a.ev === 'c' ? -1 : (a.ev | 0) });
+  }
+  /* 進階創角出身與勢力不相符時要補的「來歷銜接」；相符時回傳 null */
+  function bridgeNeed() { var a = cc.a; return cc.mode === 'adv' && a.bg && a.fac && !E.facFit(a.bg, a.fac) ? E.bridgeHint(a.bg, a.fac) : null; }
   function bgAim() { var b = cc.bg; return b.aim === 'c' ? b.aimText : b.aim; }
   function bgCheck() {
     var b = cc.bg;
     if (b.aim === 'c' && !b.aimText) return '請寫志向，或選「還沒想好」';
     var he = E.heirErr(b.heir.name); if (he) return he;
     if (!b.heir.name && b.heir.desc) return '傳家物請填名稱';
+    var ban = bgBans(); if (ban[b.clan]) return '不能選「' + E.clanOf(b.clan).name + '」：' + ban[b.clan];
     if (b.clan === 'gu' && cc.rels.some(function (r) { return r.tie === '父親' || r.tie === '母親'; })) return '孤兒不能有父母親友，請回上一步移除，或換家世';
     return '';
   }
-  function bgOut() { var b = cc.bg; return { zi: b.zi, hao: b.hao, bio: b.bio, aim: bgAim(), clan: b.clan, home: b.home, heir: b.heir }; }
+  function bgOut() { var b = cc.bg; return { zi: b.zi, hao: b.hao, bio: b.bio, aim: bgAim(), clan: b.clan, home: b.home, heir: b.heir, bridge: bridgeNeed() != null ? b.bridge : '' }; }
   function homeLabel(id) { var c = E.cityById(id); return c ? (c.zOld || c.z) + '・' + c.jun + '・' + c.n : ''; }
   function bgRows() {
     var b = cc.bg, cl = E.clanOf(b.clan), r = '';
@@ -1171,7 +1184,7 @@
   }
   /* 給 AI 的【開局】背景段落；start＝開局地點，籍貫不同時說明「如今在」哪裡 */
   function bgTxt(start) {
-    var b = cc.bg, cl = E.clanOf(b.clan), out = [], sc = E.cityOf(start || ''), nd = function (t) { return String(t || '').replace(/[。．.；;，,\s]+$/, ''); };
+    var b = cc.bg, cl = E.clanOf(b.clan), out = [], sc = E.cityOf(start || ''), br = bridgeNeed() != null ? b.bridge : '', nd = function (t) { return String(t || '').replace(/[。．.；;，,\s]+$/, ''); };
     if (b.zi) out.push('字' + b.zi);
     if (b.hao) out.push('人稱「' + b.hao + '」');
     if (b.home) out.push('籍貫' + homeLabel(b.home) + (sc && sc.id !== b.home ? '，如今人在' + start : ''));
@@ -1179,6 +1192,7 @@
     if (bgAim()) out.push('志向：' + bgAim());
     if (b.bio) out.push('生平：' + nd(b.bio));
     if (b.heir.name) out.push('傳家物：' + b.heir.name + (b.heir.desc ? '（' + nd(b.heir.desc) + '）' : '') + '，已在隨身物品裡');
+    if (br) out.unshift('來歷：' + nd(br) + '（出身與勢力不同，開局照這個來歷寫）');
     if (!out.length) return '';
     return '\n背景：' + out.join('；') + '。' + (b.bio ? '生平是我自述的過去，只當來歷，不改世界書的年表與名人行程；提到的名人只算傳聞或一面之緣。' : '');
   }
@@ -1287,7 +1301,10 @@
         (aBg() ? '<p class="small">' + aBg().pitch + '</p>' : '') +
         '<div class="fld"><label>身分稱號（選填，不填就用出身名稱）</label><input id="aTitle" maxlength="12" value="' + esc(a.title) + '" placeholder="例如：落魄的漢室宗親"></div>';
     } else if (st === 1) {
-      h += '<div class="chips">' + Object.keys(XX.ADV.F).map(function (k) { return chip('afac', k, a.fac === k, k); }).join('') + '</div>' +
+      var fks = Object.keys(XX.ADV.F), fit = function (k) { return E.facFit(a.bg, k) && XX.FAC_FIT[k] !== '*'; };
+      fks = fks.filter(fit).concat(fks.filter(function (k) { return !fit(k); }));
+      h += '<p class="small">標「建議」的勢力和你的出身相符；選別的也可以，確認時要補一句來歷。</p>' +
+        '<div class="chips">' + fks.map(function (k) { return chip('afac', k, a.fac === k, k + (fit(k) ? ' <small>建議</small>' : '')); }).join('') + '</div>' +
         (aFac() ? '<p class="small">' + aFac().pitch + (aFac().lord ? '主公：' + aFac().lord + '。' : '') + (aFac().place ? '起點：' + aFac().place + '。' : '') + '</p>' : '');
     } else if (st === 2) {
       h += '<div class="chips">' + aRanks().map(function (r, i) { return chip('arank', i, a.rank === i, r[0] + '（' + E.rankName(r[2]) + '）<small> ' + ptsTxt(r[1]) + '</small>'); }).join('') + '</div>';
@@ -1322,7 +1339,7 @@
         '<div class="fld"><label>外表（一句話）</label><input id="ccLook" maxlength="40" value="' + esc(cc.look) + '"></div>' +
         '<div class="fld"><label>服裝（一句話）</label><input id="ccOutfit" maxlength="40" value="' + esc(cc.outfit) + '"></div>' + relsHtml();
     } else if (st === 8) {
-      h += bgHtml(advBuild().place);
+      h += bgHtml((aBg() || {}).place || advBuild().place);
     } else {
       var A = advBuild(), S3 = aStats();
       h += '<table><tr><th>名字</th><td>' + esc(cc.name) + '（' + cc.gender + '，' + A.age + '歲）</td></tr>' +
@@ -1333,6 +1350,12 @@
         '<tr><th>特技</th><td>' + (a.pickTrait ? esc(a.trait) : '隨機') + '</td></tr><tr><th>錢</th><td>' + E.bgMoney(A.money, cc.bg.clan) + '</td></tr>' +
         '<tr><th>代價</th><td>' + (XX.ADV.COSTS.filter(function (c) { return a.costs[c.id]; }).map(function (c) { return c.name; }).join('、') || '無') + '</td></tr>' +
         relsRow() + bgRows() + '<tr><th>開局</th><td>' + esc(advEvent()) + '</td></tr></table>';
+      var bn = bridgeNeed();
+      if (bn != null) {
+        var key = a.bg + '|' + a.fac; if (cc.bg.bridgeFor !== key) { cc.bg.bridge = bn; cc.bg.bridgeFor = key; }
+        h += '<div class="fld"><label>來歷銜接（出身「' + esc((aBg() || {}).name || '') + '」和勢力「' + esc(a.fac) + '」不同，補一句你怎麼走到這裡）</label>' +
+          '<input id="aBridge" maxlength="60" value="' + esc(cc.bg.bridge) + '"><p class="small">已先替你寫好一句，可以改。開局會照這句寫。</p></div>';
+      }
     }
     h += '<div class="nav"><button class="btn" id="aBack">上一步</button><button class="btn pri" id="aNext">' + (st === 9 ? '開始' : '下一步') + '</button></div></div>';
     modal(h);
@@ -1383,7 +1406,8 @@
         if (aFac() && aFac().lord) ex.push(aFac().lord);
         var re = relsCheck(ex); if (re) return toast(re);
       }
-      if (s === 8) { var be = bgCheck(); if (be) return toast(be); }
+      if (s >= 8) { var be = bgCheck(); if (be) return toast(be); }
+      if (s === 9 && bridgeNeed() != null && !cc.bg.bridge) return toast('請補一句來歷銜接');
       if (aLeft() < 0) return toast('點數超支 ' + (-aLeft()) + ' 點，請少花一些');
       if (s < 9) { cc.step++; drawAdv(); return; }
       finishAdv();
@@ -1403,7 +1427,7 @@
     var a = cc.a, A = advBuild(), ST2 = aStats(), tr = a.pickTrait ? a.trait : rollTrait(aBg() || XX.ORIGINS[0]);
     S = E.create({ name: cc.name, gender: cc.gender, stats: ST2.stats, pot: ST2.pot, trait: tr, look: cc.look, outfit: cc.outfit, rels: cc.rels, bg: bgOut(), adv: A }, conv); S.uSeen = 0; RW.clear();
     S.runSig = curRun;
-    delete $('modal').dataset.lock; closeModal(); cc.mode = 'quick';
+    delete $('modal').dataset.lock; closeModal();
     save(); render();
     var t = '【開局】我叫' + cc.name + '，' + cc.gender + '，' + A.age + '歲，身分：' + A.title + '。勢力：' + a.fac + (A.lord ? '，主公' + A.lord : '') +
       '；地位：' + aRanks()[a.rank][0] + (A.office ? '（' + A.office + '）' : '') + '。' +
@@ -1413,6 +1437,7 @@
       (cc.look ? '外表：' + cc.look + '。' : '') + (cc.outfit ? '穿著：' + cc.outfit + '。' : '') +
       relsTxt() + bgTxt(A.place) + '\n開局地點：' + (A.place || '未定') + '。請從這個開局事件寫起：' + advEvent() +
       '\n（隨身物品、技藝、師父、主公、仇家與債務已在面板上，不要再給一次；' + ME_ASK + (A.mentor ? '；師父第一次出場時用 npc 事件補上 where、plan、look' : '') + '。）';
+    cc.mode = 'quick';
     post({ t: 'fill', text: t, send: true, keep: true });
   }
 

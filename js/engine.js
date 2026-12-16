@@ -171,11 +171,33 @@ XX.engine = (function () {
     if (XX.HEIR_BAN && XX.HEIR_BAN.test(n)) return '御賜、印綬、詔書這類東西不能當傳家物';
     return '';
   }
-  /* b＝{ zi, hao, bio, aim, clan, home, heir:{ name, cat, desc } }；home 是地圖上的城 id */
+  /* 出身與勢力相不相符（勢力頁標「建議」用） */
+  function facFit(origin, fac) { var f = (XX.FAC_FIT || {})[fac]; return f === '*' || (Array.isArray(f) && f.indexOf(origin) >= 0); }
+  /* 不相符時預填的「來歷銜接」 */
+  function bridgeHint(origin, fac) {
+    var o = XX.ORIGINS.filter(function (x) { return x.id === origin; })[0];
+    if (!o || !fac || facFit(origin, fac)) return '';
+    if (origin === 'taiping' && ['盧植門下', '皇甫嵩部曲', '郡縣官府', '幽州義勇'].indexOf(fac) >= 0) return '原是鉅鹿的太平道信徒，奉方中之命混進' + fac + '，表面替官家做事';
+    return '原是' + o.place + '的' + o.name + '，後來' + ((XX.FAC_VERB || {})[fac] || '投了' + fac);
+  }
+  /* 不能選的家世：{ 家世 id: 原因 }。a＝{ o 出身 id, f 勢力, r 地位序號, e 開局事件序號 }；快速創角只給 o */
+  function clanBans(a) {
+    var out = {};
+    (XX.CLAN_BAN || []).forEach(function (b) {
+      var c = b[0];
+      if (c.o && c.o !== a.o) return;
+      if (c.f && c.f !== a.f) return;
+      if (c.r != null && c.r !== a.r) return;
+      if (c.e != null && c.e !== a.e) return;
+      if (!out[b[1]]) out[b[1]] = b[2];
+    });
+    return out;
+  }
+  /* b＝{ zi, hao, bio, aim, clan, home, heir:{ name, cat, desc }, bridge }；home 是地圖上的城 id */
   function applyBg(s, b) {
     if (!b) return;
     var p = s.player, cut = function (v, n) { return String(v || '').replace(/\s+/g, ' ').trim().slice(0, n); };
-    p.zi = cut(b.zi, 4); p.hao = cut(b.hao, 8); p.bio = cut(b.bio, 200); p.aim = cut(b.aim, 20);
+    p.zi = cut(b.zi, 4); p.hao = cut(b.hao, 8); p.bio = cut(b.bio, 200); p.aim = cut(b.aim, 20); p.bridge = cut(b.bridge, 60);
     var hc = b.home && cityById(b.home); p.home = hc ? hc.id : '';
     var c = clanOf(b.clan);
     if (c) {
@@ -896,6 +918,7 @@ XX.engine = (function () {
     if (p.hao) bg['綽號'] = p.hao;
     var home = p.home && cityById(p.home); if (home) bg['籍貫'] = cityLabel(home, s);
     var cl = clanOf(p.clan); if (cl && cl.id !== 'ping') bg['家世'] = cl.name + '：' + cl.desc;
+    if (p.bridge) bg['來歷'] = p.bridge;
     if (p.aim) bg['志向'] = p.aim;
     if (p.bio) bg['生平'] = p.bio;
     if (Object.keys(bg).length) {
@@ -946,6 +969,6 @@ XX.engine = (function () {
     promoParts: promoParts, promote: promote, deathP: deathP, advance: advance,
     cityById: cityById, cityOf: cityOf, absNow: absNow, zhouOf: zhouOf, cityLabel: cityLabel, route: route, ownersAt: ownersAt,
     morale: morale, warsOpen: warsOpen, battlePlan: battlePlan, battle: battle, battleDays: battleDays,
-    compact: compact, pool: pool, bgMoney: bgMoney, heirErr: heirErr, clanOf: clanOf, log: log, findItem: findItem, uniqMove: uniqMove, isExtra: isExtra, renameNpc: renameNpc
+    compact: compact, pool: pool, bgMoney: bgMoney, heirErr: heirErr, clanOf: clanOf, facFit: facFit, bridgeHint: bridgeHint, clanBans: clanBans, log: log, findItem: findItem, uniqMove: uniqMove, isExtra: isExtra, renameNpc: renameNpc
   };
 })();

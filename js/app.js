@@ -342,7 +342,7 @@
       } else if (p.kind === 'sync') {
         t = '⚖ 劇情與面板不一致';
         sub = e.items.map(function (it) {
-          return '劇情：「' + esc(it.q) + '」<br>' + (it.k === 'troops' ? '→ 部下約 <b>' + it.to + '</b> 人，面板是 <b>' + S.troops + '</b> 人' : '→ 傷勢像是 <b>' + it.to + '</b>，面板是 <b>' + (S.hurt || '無') + '</b>');
+          return '劇情：「' + esc(it.q) + '」<br>' + (it.k === 'troops' ? '→ 部下約 <b>' + it.to + '</b> 人，面板是 <b>' + S.troops + '</b> 人' + (it.after != null ? '（照 AI 送的折損確認後是 ' + it.after + '）' : '') : '→ 傷勢像是 <b>' + it.to + '</b>，面板是 <b>' + (S.hurt || '無') + '</b>');
         }).join('<br>') + '<br>照劇情：面板改成劇情的數字。照面板：下回合請 AI 順勢更正。';
         yes = '照劇情改'; no = '照面板';
       } else if (p.kind === 'duel') {

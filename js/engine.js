@@ -869,7 +869,9 @@ XX.engine = (function () {
     if (!s || s.dead || !text) return null;
     text = String(text); skip = skip || [];
     var items = [], no = s.syncNo || {}, m, last = null;
-    if (skip.indexOf('troops') < 0 && s.troops > 0) {
+    /* 這回合 AI 送了折損（待確認卡），就拿確認後的數字比；面板代算過（出征等）或送了別的兵馬事件就不比 */
+    var pend = s.pending.filter(function (p) { return p.kind === 'troops' && p.e.n < 0; }), after = s.troops + pend.reduce(function (t, p) { return t + p.e.n; }, 0);
+    if ((skip.indexOf('troops') < 0 || pend.length) && s.troops > 0) {
       RX_TROOP.lastIndex = 0;
       /* 本部的線索：帶兵相關字眼，或旁人稱呼玩家的官銜、名字（「都尉，這四百八十多人裡…」） */
       var title = String(s.office || '').replace(/（[^）]*）|\([^)]*\)/g, '').trim(), hint = [s.player && s.player.name, title.length >= 2 && title.length <= 6 ? title : ''].filter(Boolean);
@@ -879,8 +881,8 @@ XX.engine = (function () {
         if (!ownRx.test(win) || RX_FOE.test(near) || !(n >= 5) || n > troopCap(s) * 2) continue;
         last = { n: n, q: text.slice(Math.max(0, m.index - 16), m.index + m[0].length) };
       }
-      if (last && Math.abs(last.n - s.troops) >= Math.max(10, Math.round(s.troops * 0.03)) && no.troops !== last.n)
-        items.push({ k: 'troops', to: last.n, cur: s.troops, q: clip(last.q) });
+      if (last && Math.abs(last.n - after) >= Math.max(10, Math.round(after * 0.03)) && no.troops !== last.n)
+        items.push({ k: 'troops', to: last.n, cur: s.troops, after: pend.length ? after : undefined, q: clip(last.q) });
     }
     if (skip.indexOf('hurt') < 0) {
       var best = null, who = new RegExp('你|我' + (s.player && s.player.name ? '|' + s.player.name : ''));
@@ -902,7 +904,10 @@ XX.engine = (function () {
     var said = [];
     e.items.forEach(function (it) {
       if (it.k === 'troops') {
-        if (accept) { s.troops = Math.max(0, Math.min(troopCap(s), it.to)); log(s, '照劇情把兵數改為' + s.troops + '。'); }
+        if (accept) {
+          s.troops = Math.max(0, Math.min(troopCap(s), it.to)); log(s, '照劇情把兵數改為' + s.troops + '。');
+          s.pending = s.pending.filter(function (p) { return !(p.kind === 'troops' && p.e.n < 0); });   /* 同一回合的折損卡已含在內 */
+        }
         else { s.syncNo = Object.assign({}, s.syncNo, { troops: it.to }); said.push('劇情寫部下剩約' + it.to + '人，但面板兵數是' + s.troops + '人'); }
       } else if (it.k === 'hurt') {
         if (accept) { s.hurt = it.to; s.hurtMo = 0; log(s, '照劇情把傷勢改為' + it.to + '。'); }

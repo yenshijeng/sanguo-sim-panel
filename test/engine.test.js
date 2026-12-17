@@ -335,6 +335,13 @@ t('劇情對帳：兵數與傷勢寫了卻沒送事件時跳卡，照面板會�
   s.office = '都尉（試守）'; var v = E.syncScan(s, '你皺眉：「八月攻城時還有四百六十多，怎麼現在還多了？」\n他頓了頓，又說：「都尉，這四百八十多人裡，能打的大概三百出頭。」', []);
   assert.ok(v && v[0].to === 480, '實際案例：旁人稱都尉、這四百八十多人裡');
   assert.strictEqual(E.syncScan(s, '黃巾那邊，這三千多人裡多半是饑民。', []), null, '這N人指敵軍不算');
+  s = fresh(); s.rank = 3; s.troops = 500; s.office = '都尉'; E.apply(s, [{ type: 'troops', n: -5, why: '傷病' }]);
+  var w = E.syncScan(s, '到了二月底，王猛來報：「都尉，點完了。現在還有四百七十八人。」', ['troops']);
+  assert.ok(w && w[0].after === 495, '送了 -5 仍與劇情不符要問');
+  E.resolvePending(s, s.pending.findIndex(function (p) { return p.kind === 'sync'; }), true);
+  assert.strictEqual(s.troops, 478); assert.ok(!s.pending.some(function (p) { return p.kind === 'troops'; }), '折損卡一併清掉');
+  s.troops = 500; s.pending = []; E.apply(s, [{ type: 'troops', n: -22 }]); assert.strictEqual(E.syncScan(s, '現在還有四百七十八人，弟兄們士氣不錯。', ['troops']), null, '折損確認後就對得上');
+  s.pending = []; s.syncNo = {};
   assert.ok(E.syncScan(s, '王猛拿著名冊點過去：「都尉，點完了。現在還有四百八十三人。」', []), '實際案例：點名 483、面板 500 要問');
   s.hurt = '無'; assert.strictEqual(E.syncScan(s, '張飛受了重傷，被抬下陣去。', []), null, '別人的傷不算');
 });

@@ -749,6 +749,7 @@ XX.engine = (function () {
       if (add < e.n) addFix(s, '玩家的官階只能統領' + cap + '人，多出的' + (e.n - add) + '人沒有收編，請在劇情中交代他們的去處');
       return '';
     }
+    if (p.kind === 'sync') return syncResolve(s, e, accept);
     if (p.kind === 'duel') {
       if (!accept) { log(s, '沒有和' + e.name + '交手。'); return '【避戰】我沒有應' + e.name + '的單挑，設法避開。請寫出後果（對方的反應、旁人怎麼看），不要寫成我贏了。'; }
       return duel(s, e).msg;
@@ -834,6 +835,79 @@ XX.engine = (function () {
     /* 傷勢由 advance 的自然好轉處理，這裡不再另外算 */
     log(s, '研習' + target + months + '個月' + (t ? '（' + t + '指點）' : fee ? '（延請先生，束脩' + fee + '錢）' : '') + '：' + before + '→' + after + '。');
     return { target: target, months: months, before: before, after: after, gain: gain, teacher: t, fee: fee, fired: fired, art: !!art };
+  }
+  /* ---------- 劇情與面板對帳（兵數、傷勢）----------
+     AI 在正文寫了自己部下剩多少人、自己的傷好了或加重，卻沒送事件時，跳一張卡讓玩家決定照劇情改，或照面板請 AI 下回合更正。
+     只看本人與本部；讀不準的寧可不問。 */
+  var CNV = { '零': 0, '〇': 0, '一': 1, '二': 2, '兩': 2, '三': 3, '四': 4, '五': 5, '六': 6, '七': 7, '八': 8, '九': 9 }, CNU = { '十': 10, '百': 100, '千': 1000 };
+  function parseCn(t) {
+    t = String(t || ''); if (/^[0-9]+$/.test(t)) return parseInt(t, 10);
+    var total = 0, sec = 0, num = 0, last = 0;
+    for (var i = 0; i < t.length; i++) {
+      var c = t[i];
+      if (c in CNV) num = CNV[c];
+      else if (c in CNU) { sec += (num || 1) * CNU[c]; num = 0; last = CNU[c]; }
+      else if (c === '萬') { total += (sec + num) * 10000; sec = 0; num = 0; last = 10000; }
+      else return NaN;
+    }
+    if (num && last >= 100 && i > 1 && !(t[t.length - 2] in CNV)) num *= last / 10;   /* 三千五＝3500、四百六＝460、一萬二＝12000 */
+    return total + sec + num;
+  }
+  var RX_NUM = '([0-9]+|[零〇一二兩三四五六七八九十百千萬]+)';
+  var RX_TROOP = new RegExp('(還有|還剩|剩下|只剩|剩|尚存|收攏了?|清點下來|清點後|點檢下來|現有|共有|一共)(約|大約|將近|不到|不足|足足|只有)?' + RX_NUM + '(多|餘|來|幾)?(個|名)?(人|兵|騎|弟兄|號人)', 'g');
+  var RX_OWN = /弟兄|部下|麾下|手下|本部|我部|你部|咱們|我們|人馬|部曲|義勇|鄉勇|私兵|親兵|你手|我手|你的兵|我的兵/;
+  var RX_FOE = /賊|敵|黃巾|對方|他們|守軍|叛軍|羌|胡|官軍那邊/;
+  var HURT_RX = [
+    ['無', /傷(勢|口)?(已經|已|都|全)?(痊癒|好了|大好|全好|好全)|痊癒|傷癒|康復|行動如常|恢復如初/],
+    ['輕傷', /傷口結痂|已無大礙|好了大半|只是輕傷|受了輕傷|皮肉傷|擦破|掛了彩/],
+    ['重傷', /能下床|下床走|受了重傷|重傷|臥床不起|傷得不輕|血流不止|斷了.{0,3}骨|骨頭斷/],
+    ['瀕死', /昏死|奄奄一息|命懸一線|瀕死|性命垂危|氣若游絲|只剩一口氣/]
+  ];
+  function clip(q) { q = String(q).replace(/\s+/g, ''); var k = Math.max(q.lastIndexOf('。', q.length - 6), q.lastIndexOf('」', q.length - 6), q.lastIndexOf('，', q.length - 6)); return k >= 0 && k < q.length - 6 ? q.slice(k + 1) : q; }
+  function syncScan(s, text, skip) {
+    s.pending = (s.pending || []).filter(function (p) { return p.kind !== 'sync'; });
+    if (!s || s.dead || !text) return null;
+    text = String(text); skip = skip || [];
+    var items = [], no = s.syncNo || {}, m, last = null;
+    if (skip.indexOf('troops') < 0 && s.troops > 0) {
+      RX_TROOP.lastIndex = 0;
+      while ((m = RX_TROOP.exec(text))) {
+        var win = text.slice(Math.max(0, m.index - 40), m.index), near = text.slice(Math.max(0, m.index - 12), m.index), n = parseCn(m[3]);
+        if (!RX_OWN.test(win) || RX_FOE.test(near) || !(n >= 5) || n > troopCap(s) * 2) continue;
+        last = { n: n, q: text.slice(Math.max(0, m.index - 16), m.index + m[0].length) };
+      }
+      if (last && Math.abs(last.n - s.troops) >= Math.max(10, Math.round(s.troops * 0.05)) && no.troops !== last.n)
+        items.push({ k: 'troops', to: last.n, cur: s.troops, q: clip(last.q) });
+    }
+    if (skip.indexOf('hurt') < 0) {
+      var best = null, who = new RegExp('你|我' + (s.player && s.player.name ? '|' + s.player.name : ''));
+      HURT_RX.forEach(function (h) {
+        var rx = new RegExp(h[1].source, 'g'), x;
+        while ((x = rx.exec(text))) {
+          if (!who.test(text.slice(Math.max(0, x.index - 12), x.index))) continue;
+          if (!best || x.index > best.at) best = { lv: h[0], at: x.index, q: text.slice(Math.max(0, x.index - 12), x.index + x[0].length + 6) };
+        }
+      });
+      var cur = s.hurt || '無';
+      if (best && best.lv !== cur && no.hurt !== best.lv + '|' + cur) items.push({ k: 'hurt', to: best.lv, cur: cur, q: clip(best.q) });
+    }
+    if (!items.length) return null;
+    s.pending.push({ kind: 'sync', e: { items: items } });
+    return items;
+  }
+  function syncResolve(s, e, accept) {
+    var said = [];
+    e.items.forEach(function (it) {
+      if (it.k === 'troops') {
+        if (accept) { s.troops = Math.max(0, Math.min(troopCap(s), it.to)); log(s, '照劇情把兵數改為' + s.troops + '。'); }
+        else { s.syncNo = Object.assign({}, s.syncNo, { troops: it.to }); said.push('劇情寫部下剩約' + it.to + '人，但面板兵數是' + s.troops + '人'); }
+      } else if (it.k === 'hurt') {
+        if (accept) { s.hurt = it.to; s.hurtMo = 0; log(s, '照劇情把傷勢改為' + it.to + '。'); }
+        else { s.syncNo = Object.assign({}, s.syncNo, { hurt: it.to + '|' + (s.hurt || '無') }); said.push('劇情寫的傷勢像是「' + it.to + '」，但面板傷勢是「' + (s.hurt || '無') + '」'); }
+      }
+    });
+    if (said.length) addFix(s, said.join('；') + '；以面板為準，下回合請順勢更正（例如清點後其實還有、傷勢判斷有誤），不要再照錯的數字寫');
+    return '';
   }
   /* ---------- 單挑（面板判定）---------- */
   function duelWu(name, wu) {
@@ -1165,6 +1239,7 @@ XX.engine = (function () {
     canStudy: canStudy, teacher: teacher, studyRate: studyRate, study: study, upkeep: upkeep, seclude: seclude,
     promoParts: promoParts, promote: promote, deathP: deathP, advance: advance,
     cityById: cityById, cityOf: cityOf, absNow: absNow, zhouOf: zhouOf, cityLabel: cityLabel, route: route, ownersAt: ownersAt,
+    syncScan: syncScan, parseCn: parseCn,
     advStats: advStats, potAdd: potAdd, orgGood: orgGood, troopPay: troopPay, giftCost: giftCost, duelPlan: duelPlan, duel: duel, duelWu: duelWu,
     morale: morale, travelDays: travelDays, daysText: daysText, warsOpen: warsOpen, battlePlan: battlePlan, battle: battle, battleDays: battleDays,
     compact: compact, pool: pool, bgMoney: bgMoney, heirErr: heirErr, clanOf: clanOf, facFit: facFit, bridgeHint: bridgeHint, clanBans: clanBans, advMoney: advMoney, advEvents: advEvents, modelRec: modelRec, modelTip: modelTip, log: log, findItem: findItem, uniqMove: uniqMove, isExtra: isExtra, renameNpc: renameNpc

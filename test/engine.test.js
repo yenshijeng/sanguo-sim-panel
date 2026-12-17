@@ -315,6 +315,25 @@ t('傷勢會自然好轉；瀕死可以隱居養傷但專心項目沒進度', fu
   assert.ok(/傷勢規則/.test(JSON.stringify(E.compact(fresh()))));
   s = fresh(); s.hurt = '重傷'; s.money = 99999; E.study(s, '政治', 3); assert.strictEqual(s.hurt, '輕傷', '研習三個月只好一級，不重複算');
 });
+t('劇情對帳：中文數字', function () {
+  [['四百六十', 460], ['四百六', 460], ['三千五百', 3500], ['三千五', 3500], ['一萬二', 12000], ['十二', 12], ['一百零五', 105], ['兩千', 2000], ['二十', 20], ['480', 480]].forEach(function (x) { assert.strictEqual(E.parseCn(x[0]), x[1], x[0]); });
+});
+t('劇情對帳：兵數與傷勢寫了卻沒送事件時跳卡，照面板會請 AI 更正且不再追問', function () {
+  var s = fresh(); s.rank = 3; s.troops = 500; s.hurt = '瀕死';
+  var story = '王猛說：攻城時折了二十幾個，弟兄們拼死把你搶回來，又折了十來個。現在還有四百六十多人。\n到了九月初，你終於能下床走幾步，但胸口還隱隱作痛。';
+  var it = E.syncScan(s, story, ['time', 'money']);
+  assert.ok(it && it.length === 2); assert.strictEqual(it[0].to, 460); assert.strictEqual(it[1].to, '重傷');
+  var i = s.pending.length - 1; assert.strictEqual(s.pending[i].kind, 'sync');
+  E.resolvePending(s, i, true); assert.strictEqual(s.troops, 460); assert.strictEqual(s.hurt, '重傷');
+  s = fresh(); s.rank = 3; s.troops = 500; E.syncScan(s, story, ['hurt']);
+  E.resolvePending(s, s.pending.length - 1, false); assert.strictEqual(s.troops, 500); assert.ok(/四百|460/.test(s.fix || '') && /面板為準/.test(s.fix));
+  assert.strictEqual(E.syncScan(s, story, ['hurt']), null, '同一個數字照面板後不再追問');
+  s = fresh(); s.rank = 3; s.troops = 500;
+  assert.strictEqual(E.syncScan(s, story, ['troops', 'hurt']), null, '這回合送過事件就不比');
+  assert.strictEqual(E.syncScan(s, '城頭的黃巾還有三千多人，你的部下嚴陣以待。', []), null, '敵軍人數不算');
+  assert.strictEqual(E.syncScan(s, '弟兄們清點下來，還有四百九十多人。', []), null, '差距小不問');
+  s.hurt = '無'; assert.strictEqual(E.syncScan(s, '張飛受了重傷，被抬下陣去。', []), null, '別人的傷不算');
+});
 t('特技有面板效果：仁德兵馬上限、鬼謀奇襲、理財俸祿、練兵士氣', function () {
   var s = fresh(), c0 = E.troopCap(s); s.player.trait = '仁德'; assert.strictEqual(E.troopCap(s), Math.round(c0 * 1.2));
   s = fresh(); s.troops = 500; var o = { foe: { name: 'a', n: 500, tong: 60, wu: 60 }, tac: 'raid' }, a = E.battlePlan(s, o).p; s.player.trait = '鬼謀'; assert.ok(E.battlePlan(s, o).p > a);

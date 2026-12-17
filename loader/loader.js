@@ -79,7 +79,9 @@ var nodes=[].slice.call(document.querySelectorAll('pre code,.sz-ev')).filter(fun
 var w=welc(),W=w.el,F=evFrom(w.all);
 nodes.forEach(function(c){var t=c.textContent||'';if(t.indexOf(OPN)>=0)return;if(!RX.test(t)&&!((' '+(c.className||'')+' ').indexOf(' language-szs ')>=0&&/"type"\s*:/.test(t)))return;
 var mm=c.closest('.message-item,[data-lt="message"]');if(mm&&isUser(mm))return;if(mm&&before(mm,W))return;if(mm&&w.all.indexOf(mm)<=F)return;
-var x=evInfo(c,mm),k=x.k,ko=evKeyOld(c,mm);if(seen[ko]&&!seen[k]){mark(k);sigPut(x)}if(seen[k]||wait[k])return;wait[k]=1;sigPut(x);send({t:'events',id:k,alt:ko,text:t,pu:mm?puOf(mm,w.all):''})})}
+var x=evInfo(c,mm),k=x.k,ko=evKeyOld(c,mm);if(seen[ko]&&!seen[k]){mark(k);sigPut(x)}if(seen[k]||wait[k])return;wait[k]=1;sigPut(x);send({t:'events',id:k,alt:ko,text:t,pu:mm?puOf(mm,w.all):'',story:mm?storyOf(mm):''})})}
+/* 這則回覆的正文（不含按鈕）：面板拿來比對劇情與兵數、傷勢 */
+function storyOf(m){try{return parseMsg(m).filter(function(b){return b.k!=='btn'&&b.t}).map(function(b){return b.t}).join('\n').slice(-8000)}catch(e){return ''}}
 var tlSig='',tlN=0,tlSent='',cvId='';function tlScan(){if(!ready||mpage()||waiting||!atEnd())return;var w=welc(),all=(w.i>0?w.all.slice(w.i):w.all).slice(-60),list=[];
 all.forEach(function(m){if(isUser(m)){var t=userText(m);if(t)list.push(uFp(m))}else{var c=evNode(m);if(c){list.push(evKey(c,m));list.push(evKeyOld(c,m))}}});
 if(!list.length)return;var sig=cvId+'|'+list.join(',');if(sig!==tlSig){tlSig=sig;tlN=0;return}if(++tlN<3||sig===tlSent)return;tlSent=sig;send({t:'tl',conv:cvId,list:list})}

@@ -141,11 +141,13 @@
     /* 更早回合的回覆換了指紋又被送來（換模板、重畫），後面的回合都已套用過：只記下、不重套 */
     if (RW.beforeEvents({ id: d.id, pu: d.pu }) === 'stale') { S.evd = (S.evd || []).concat(d.id).slice(-40); save(); post({ t: 'ingested', id: d.id, status: 'ok' }); return; }
     /* 面板代送的【研習】【隱居】【升遷】【出征】已經算好的項目，AI 照樣送來時略過，避免重複入帳 */
-    var evs = j.events, blk = S.block, cut = 0;
+    var evs = j.events, blk = S.block, cut = 0, seenT = evs.map(function (e) { return e && e.type; }).concat(blk || []);
     if (blk && blk.length) { evs = evs.filter(function (e) { var x = e && blk.indexOf(e.type) >= 0; if (x) cut++; return !x; }); delete S.block; }
     var r = E.apply(S, evs);
     if (window.SGMusic) SGMusic.fromEvents(evs);
     if (cut) r.msg = (r.msg ? r.msg + '；' : '') + '略過 ' + cut + ' 筆面板已算過的事件';
+    /* 劇情寫了兵數或傷勢、卻沒送事件：跳對帳卡（這回合已送過 troops／hurt 或面板代算過的就不比） */
+    if (d.story && E.syncScan(S, d.story, seenT)) r.msg = (r.msg ? r.msg + '；' : '') + '劇情與面板有出入，請看右欄';
     S.evd = (S.evd || []).concat(d.id).slice(-40);
     save(); render();
     post({ t: 'ingested', id: d.id, status: 'ok', msg: r.msg });
@@ -329,6 +331,12 @@
         t = '📜 ' + esc(e.from || '有人') + '：' + esc(e.kind) + (e.post ? '「' + esc(e.post) + '」' : '');
         sub = (tier >= 0 ? '官階：' + E.rankName(tier) + '。' : '') + (tier >= 0 && tier < S.rank ? '比你現在的官階低，接受後官階不變，以原職兼領。' : '') + esc(e.note || '') + ((e.kind === '招攬' || e.kind === '投效') && e.from ? '（接受後主公改為' + esc(e.from) + '）' : '');
         yes = '接受'; no = '婉拒';
+      } else if (p.kind === 'sync') {
+        t = '⚖ 劇情與面板不一致';
+        sub = e.items.map(function (it) {
+          return '劇情：「' + esc(it.q) + '」<br>' + (it.k === 'troops' ? '→ 部下約 <b>' + it.to + '</b> 人，面板是 <b>' + S.troops + '</b> 人' : '→ 傷勢像是 <b>' + it.to + '</b>，面板是 <b>' + (S.hurt || '無') + '</b>');
+        }).join('<br>') + '<br>照劇情：面板改成劇情的數字。照面板：下回合請 AI 順勢更正。';
+        yes = '照劇情改'; no = '照面板';
       } else if (p.kind === 'duel') {
         var dp = E.duelPlan(S, e);
         t = '🗡 單挑：' + esc(e.name) + (e.n > 1 ? ' 等 ' + e.n + ' 人' : '');

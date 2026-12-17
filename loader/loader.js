@@ -74,7 +74,17 @@ var w=document.createTreeWalker(m,NodeFilter.SHOW_TEXT,null),n,hit=null;while((n
 if(!hit)return;var t=hit.nodeValue,p=t.search(RX),a=t.lastIndexOf('{',p),z=a<0?-1:jsonEnd(t,a);if(z<0)return;var js=t.slice(a,z);try{JSON.parse(js)}catch(e){return}
 var sp=document.createElement('span');sp.className='sz-ev';sp.style.display='none';sp.textContent=js;var par=hit.parentNode,aft=t.slice(z).replace(/^\s*```\s*/,''),bef=t.slice(0,a).replace(/```(szs|json)?\s*$/,'');
 par.insertBefore(document.createTextNode(bef),hit);par.insertBefore(sp,hit);hit.nodeValue=aft})}
-function scan(){if(!ready||mpage()||!atEnd())return;try{fixRaw()}catch(e){}try{storyScan()}catch(e){}
+/* AI 把 <p class="hc-p"> 寫成 <p class="hc-p>（少一個引號）：那一段被吞進屬性值、畫面上整段消失，下一段也失去樣式。
+   從屬性值撈回文字（只取純文字，不執行任何標籤），在原位置補回段落；被誤當屬性名的「hc-p"」還原成下一段的 class */
+function txtOf(h){var t=document.createElement('template');t.innerHTML=h;return (t.content.textContent||'').replace(/\s+$/,'')}
+function fixAttr(){if(waiting)return;var ms=[].slice.call(document.querySelectorAll('.message-item,[data-lt="message"]')).slice(-6);ms.forEach(function(m){if(root.contains(m)||isUser(m))return;
+[].slice.call(m.querySelectorAll('[class]')).forEach(function(el){var v=el.getAttribute('class')||'',x=v.match(/^\s*([\w-]+)>([\s\S]*)$/);if(!x)return;
+var nx='';[].slice.call(el.attributes).forEach(function(a){if(/^[\w-]+"$/.test(a.name)){if(!nx)nx=a.name.slice(0,-1);try{el.removeAttribute(a.name)}catch(e){}}});
+var pieces=x[2].split(/<\/(?:p|div|span)\s*>\s*/i),par=el.parentNode;if(!par)return;
+pieces.forEach(function(pc,i){var cm=pc.match(/^\s*<(?:p|div)\b[^>]*?class=["']?([\w-]+)/i),h=pc.replace(/<[a-z][\w-]*(\s[^<>]*)?$/i,''),t=txtOf(h).trim();if(!t)return;
+var n=document.createElement(el.tagName==='SPAN'?'span':el.tagName.toLowerCase());n.className=i===0?x[1]:(cm?cm[1]:'hc-p');n.setAttribute('data-szfix','1');n.textContent=t;par.insertBefore(n,el)});
+el.setAttribute('class',nx||x[1])})})}
+function scan(){if(!ready||mpage()||!atEnd())return;try{fixAttr()}catch(e){}try{fixRaw()}catch(e){}try{storyScan()}catch(e){}
 var nodes=[].slice.call(document.querySelectorAll('pre code,.sz-ev')).filter(function(c){return !root.contains(c)});
 var w=welc(),W=w.el,F=evFrom(w.all);
 nodes.forEach(function(c){var t=c.textContent||'';if(t.indexOf(OPN)>=0)return;if(!RX.test(t)&&!((' '+(c.className||'')+' ').indexOf(' language-szs ')>=0&&/"type"\s*:/.test(t)))return;

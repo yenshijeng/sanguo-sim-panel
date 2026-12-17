@@ -320,7 +320,7 @@
       if (p.kind === 'offer') {
         var tier = E.postTier(e.post);
         t = '📜 ' + esc(e.from || '有人') + '：' + esc(e.kind) + (e.post ? '「' + esc(e.post) + '」' : '');
-        sub = (tier >= 0 ? '官階：' + E.rankName(tier) + '。' : '') + esc(e.note || '') + ((e.kind === '招攬' || e.kind === '投效') && e.from ? '（接受後主公改為' + esc(e.from) + '）' : '');
+        sub = (tier >= 0 ? '官階：' + E.rankName(tier) + '。' : '') + (tier >= 0 && tier < S.rank ? '比你現在的官階低，接受後官階不變，以原職兼領。' : '') + esc(e.note || '') + ((e.kind === '招攬' || e.kind === '投效') && e.from ? '（接受後主公改為' + esc(e.from) + '）' : '');
         yes = '接受'; no = '婉拒';
       } else if (p.kind === 'troops') {
         var room = Math.max(0, E.troopCap(S) - S.troops);
@@ -1632,7 +1632,7 @@
         '。我軍折損' + r.loss + '人（剩' + r.left + '），敵軍折損約' + r.foeLoss + '人；功績+' + r.merit + (r.fame ? '，名望' + (r.fame > 0 ? '+' : '') + r.fame : '') + '，士氣' + r.morale[0] + '→' + r.morale[1] +
         (r.exps.length ? '，' + r.exps.join('、') : '') + (r.hurt ? '；我' + r.hurt : '') + (r.died ? '；我戰死沙場' : '') + '。' +
         (m ? (m.broken ? '演義的「' + m.name + '」因我參戰，前提已破，之後的局勢依這個結果推演。' : '大局與演義的「' + m.name + '」相同，這件大事照常發生。') : '') + (r.fired.length ? '期間天下大事：' + firedTxt(r.fired) : '') +
-        '請描寫這場合戰的經過，不改變勝負與數字；戰果、傷亡、功績、我的傷勢與時間面板已算好，不要再送 merit、troops、hurt、time、exp、fame；陣前單挑與個人交手可以描寫，但結果要和面板一致。', pre, ['merit', 'troops', 'hurt', 'time', 'exp', 'fame']);
+        '請描寫這場合戰的經過，不改變勝負與數字；戰果、傷亡、功績、我的傷勢與時間面板已算好，不要再送 merit、troops、hurt、time、exp、fame、morale；陣前單挑與個人交手可以描寫，但結果要和面板一致。', pre, ['merit', 'troops', 'hurt', 'time', 'exp', 'fame', 'morale']);
     }
     draw();
   }

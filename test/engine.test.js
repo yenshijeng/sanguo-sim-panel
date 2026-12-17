@@ -192,6 +192,21 @@ t('進階開局：幽州義勇不提幽州募兵榜與程遠志', function () {
   var txt = fs.readFileSync(path.join(root, 'js/data/adv.js'), 'utf8').match(/'幽州義勇'[\s\S]*?events:[^\n]*/)[0];
   assert.ok(!/招募榜|程遠志/.test(txt), txt);
 });
+t('士氣：morale 事件會改變士氣，確認折損也會掉士氣', function () {
+  var s = fresh(); s.troops = 100; s.morale = 60;
+  E.apply(s, [{ type: 'morale', n: 8, why: '犒賞' }]); assert.strictEqual(s.morale, 68);
+  E.apply(s, [{ type: 'morale', n: -40 }]); assert.strictEqual(s.morale, 53, '單次上限 15');
+  E.apply(s, [{ type: 'troops', n: -50, why: '逃散' }]);
+  E.resolvePending(s, s.pending.length - 1, true);
+  assert.strictEqual(s.troops, 50); assert.ok(s.morale < 53, '折半要掉士氣：' + s.morale);
+});
+t('接受比現在低的官職不會降級，改成以原職兼領', function () {
+  var s = fresh(); s.rank = 6; s.office = '太守';
+  E.apply(s, [{ type: 'offer', from: '談文擢', kind: '招攬', post: '中郎將府屬官' }]);
+  var msg = E.resolvePending(s, s.pending.length - 1, true);
+  assert.strictEqual(s.rank, 6); assert.strictEqual(s.office, '太守'); assert.strictEqual(s.lord, '談文擢');
+  assert.ok(/兼領/.test(msg), msg);
+});
 t('出征：大戰不在時間窗內就不能參加', function () {
   var s = fresh(); s.troops = 300;
   assert.ok(!E.warsOpen(s).some(function (w) { return w.id === 't200d'; }));

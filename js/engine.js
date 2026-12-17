@@ -571,6 +571,10 @@ XX.engine = (function () {
           var r2 = npc(s, e.name); if (!r2 || !XX.REL[e.rel]) break;
           if (r2.rel !== e.rel) { r2.rel = e.rel; notes.push(e.name + '：' + e.rel); log(s, '與' + e.name + '的關係變為「' + e.rel + '」。'); }
           break;
+        case 'morale':
+          var mv = Math.round(clamp(+e.n || 0, -15, 15));
+          if (mv && s.troops > 0) { s.morale = clamp(morale(s) + mv, 10, 100); notes.push('士氣' + (mv > 0 ? '+' : '') + mv); log(s, '士氣' + (mv > 0 ? '+' : '') + mv + (e.why ? '（' + e.why + '）' : '') + '，現在' + s.morale + '。'); }
+          break;
         case 'fame':
           var fv = Math.round(clamp(e.n, -20, 20)); s.fame = Math.max(0, s.fame + fv);
           if (fv) { notes.push('名望' + (fv > 0 ? '+' : '') + fv); log(s, '名望' + (fv > 0 ? '+' : '') + fv + (e.why ? '（' + e.why + '）' : '')); }
@@ -637,8 +641,11 @@ XX.engine = (function () {
     var e = p.e;
     if (p.kind === 'troops' && e.n < 0) {
       if (!accept) { log(s, '兵力沒有減少（' + (e.why || '劇情折損') + '不成立）。'); addFix(s, '兵力仍是' + s.troops + '人，上回合說的折損' + (-e.n) + '人沒有發生，請照這個人數接著寫'); return ''; }
-      var lose = Math.min(-e.n, s.troops); s.troops -= lose;
-      log(s, '兵力-' + lose + (e.why ? '（' + e.why + '）' : '') + '，剩' + s.troops + '。');
+      var had = s.troops, lose = Math.min(-e.n, s.troops); s.troops -= lose;
+      /* 折損越重士氣掉越多：折一成約 -4，折半約 -15（上限） */
+      var md = had ? Math.min(15, Math.round(lose / had * 30)) : 0;
+      if (md) s.morale = clamp(morale(s) - md, 10, 100);
+      log(s, '兵力-' + lose + (e.why ? '（' + e.why + '）' : '') + '，剩' + s.troops + (md ? '，士氣-' + md : '') + '。');
       return '';
     }
     if (p.kind === 'troops') {
@@ -656,12 +663,17 @@ XX.engine = (function () {
         addFix(s, '玩家婉拒了' + who + '的' + e.kind + (e.post ? '（' + e.post + '）' : '') + '，請寫出對方的反應');
         return '【婉拒】我婉拒了' + who + '的' + e.kind + (e.post ? '，不就任' + e.post : '') + '。';
       }
-      var t = offerTier(s, e);
-      if (e.post) { s.office = e.post; s.rank = t; }
+      var t = offerTier(s, e), low = !!e.post && t < s.rank, keep = s.office;
+      /* 新職比現在低：官階與官職不變，以原職兼領（接受招攬不該被降級） */
+      if (e.post && !low) { s.office = e.post; s.rank = t; }
       if ((e.kind === '招攬' || e.kind === '投效') && e.from) {
         s.lord = e.from; var q = npc(s, e.from); if (q && q.rel !== '結義' && q.rel !== '夫妻') q.rel = '主從';
       } else if (!s.lord && e.from) s.lord = e.from;
       s.fails = 0;
+      if (low) {
+        log(s, '接受' + who + '的' + e.kind + '，以' + (keep || rankName(s.rank)) + '兼領' + e.post + '，官階不變（' + rankName(s.rank) + '）。');
+        return '【應命】我接受了' + who + '的' + e.kind + '，以原來的' + (keep || rankName(s.rank)) + '之職兼領' + e.post + '，官階不變。';
+      }
       log(s, '接受' + who + '的' + e.kind + (e.post ? '，出任' + e.post + '（' + rankName(s.rank) + '）' : '') + '。');
       return '【應命】我接受了' + who + '的' + e.kind + (e.post ? '，就任' + e.post : '') + '。';
     }
@@ -938,7 +950,7 @@ XX.engine = (function () {
       '兵力': s.troops + '/' + troopCap(s) + '，士氣' + morale(s),
       '錢': s.money, '功績': s.merit + '/' + needMerit(s), '名望': s.fame, '德望': s.virtue,
       '傷': s.hurt, '地點': s.place || '未定', '時間': timeLabel(s),
-      '數值規則': '錢用 money 事件（五銖錢），不要把錢當物品；這個官階每回合錢的收入上限' + cashCap(s) + '、功績上限' + meritCap(s) + '，超過不入帳；兵馬增減用 troops（正數增加、負數折損，都由玩家確認才算）；n 是這回合新發生的變化，不是剩下的人數，面板上的兵力已經是現況，不要為了對齊人數再送一筆；官職、主公只能由玩家接受 offer 或按【升遷】改變，劇情不得自行寫玩家升官；五維成長只送 exp 事件，由面板決定加多少'
+      '數值規則': '錢用 money 事件（五銖錢），不要把錢當物品；這個官階每回合錢的收入上限' + cashCap(s) + '、功績上限' + meritCap(s) + '，超過不入帳；兵馬增減用 troops（正數增加、負數折損，都由玩家確認才算）；n 是這回合新發生的變化，不是剩下的人數，面板上的兵力已經是現況，不要為了對齊人數再送一筆；官職、主公只能由玩家接受 offer 或按【升遷】改變，劇情不得自行寫玩家升官；五維成長只送 exp 事件，由面板決定加多少；部隊士氣有變（犒賞、操練、欠餉、斷糧、敗逃、譁變、主將受傷或立威）送 morale，n 在 -15 到 15，正式合戰的士氣由面板算'
     };
     var bg = {};
     if (p.zi) bg['字'] = p.zi;

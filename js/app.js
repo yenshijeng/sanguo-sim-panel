@@ -13,7 +13,7 @@
     var d = e.data; if (!d || d.lt !== 1) return;
     if (d.t === 'hist') { hist = d.items || []; renderStream(); setBusy(!!d.busy); if (!d.busy) fmtCheck(); }
     else if (d.t === 'busy') setBusy(!!d.on);
-    else if (d.t === 'conv') onConv(d.id || '', d.u | 0, d.run || '', d.bak || '', d.role || '', d.cloud || '');
+    else if (d.t === 'conv') { curRv = d.rv | 0; onConv(d.id || '', d.u | 0, d.run || '', d.bak || '', d.role || '', d.cloud || ''); }
     else if (d.t === 'events') onEvents(d);
     else if (d.t === 'tl') { if (S && d.conv === conv) RW.timeline(d); }
     else if (d.t === 'consumed') onConsumed(d.lore || []);
@@ -28,9 +28,10 @@
   /* 回溯／重說／改寫（共用模組 LTRewind）：最近 10 回合的快照，平台刪掉或換掉訊息時把數值退回去 */
   var RW = window.LTRewind;
   RW.init({ get: function () { return S; }, set: function (s) { S = E.migrate(s); save(); render(); checkEnd(); }, store: ST,
-    key: function () { return 'rw:' + (conv || 'none'); }, keep: ['ver', 'conv', 'created', 'runSig', 'uSeen', 'opt', 'seq'], toast: function (m) { toast(m); }, max: 10 });
+    key: function () { return 'rw:' + (conv || 'none'); }, keep: ['ver', 'conv', 'created', 'runSig', 'runV', 'uSeen', 'opt', 'seq'], toast: function (m) { toast(m); }, max: 10 });
   function save() {
     if (!S) return;
+    if (curRv && S.runSig === curRun) S.runV = curRv;
     S.savedAt = Date.now();   /* 最後存檔時間：雲端衝突時比較新舊用 */
     ST.set(key(), S); ST.set('last', { conv: conv, name: S.player.name, at: Date.now() });
     arm();
@@ -68,7 +69,7 @@
 
   /* run：同一個對話裡「重新開始」後，開場白前一則訊息的雜湊（第一輪是空字串）。
    * 存檔的 runSig 跟它不同 → 這是新的一輪，舊角色備份後重新創角 */
-  var curRun = '';
+  var curRun = ''; var curRv = 0;
   function onConv(id, u, run, bakCode, role, hostCode) {
     var same = !!S && id === conv, mine = S;
     cloudHost(hostCode);
@@ -81,7 +82,10 @@
       if (!s && same && S === mine) { s = JSON.parse(JSON.stringify(S)); ST.set(key(), s); }
       /* 再不行就用 LunaTalk 頁面裡的備份 */
       if (!s && bakCode) { try { var b = ST.importCode(bakCode); if (b && b.player) { s = b; ST.set(key(), s); toast('已從備份讀回：' + b.player.name); } } catch (e) {} }
-      if (s && curRun && s.runSig !== undefined && s.runSig !== curRun) {
+      /* run 的算法在載入器改過（手機版原本讀不到開場白、電腦與手機算出來不同）。兩邊算法版本不同時不能拿來比，
+         否則更新後會把玩家目前的角色當成舊的收走：只把編號換成新的。真的重新開始時 u 是 0，由下面的檢查處理 */
+      if (s && curRun && s.runSig !== undefined && (s.runV | 0) !== curRv) { if (curRv > (s.runV | 0)) { s.runSig = curRun; s.runV = curRv; ST.set(key(), s); } }
+      else if (s && curRun && s.runSig !== undefined && s.runSig !== curRun) {
         ST.set(key() + '~old~' + (s.runSig || '0'), s);
         s = null; ST.del(key()); RW.clear();
         toast('偵測到這個對話重新開始，舊角色已備份');
@@ -269,7 +273,7 @@
     $('tPlace').textContent = '📍 ' + (S.place || '未定');
     $('tStones').textContent = '💰 ' + S.money + ' 錢';
     $('tLife').textContent = '⚔ 兵 ' + S.troops + '/' + E.troopCap(S);
-    $('tLife').title = '士氣 ' + E.morale(S) + '；按【出征】打仗';
+    $('tLife').title = '士氣 ' + E.morale(S) + '；每月軍餉 ' + E.troopPay(S) + ' 錢' + (S.office && S.rank > 0 ? '（公家出大部分）' : '（私兵，全由你出）') + '；按【出征】打仗';
     document.querySelector('[data-q="battle"]').classList.toggle('dim', !S.troops || S.dead);
     $('tLife').classList.toggle('warn', S.hurt === '重傷' || S.hurt === '瀕死');
     $('tHint').textContent = nx ? '天下大勢｜' + nx.ev.name + (nx.broken ? '（前提已破）' : '') + '：還有 ' + nx.label : '';
@@ -291,7 +295,7 @@
     var kv = XX.STATS.map(function (k) {
       return [k, st[k] + '　' + E.statWord(st[k]), 'stats', XX.STAT_TIP[k] + '（天賦上限 ' + (p.pot[k] || st[k]) + '）'];
     }).concat([
-      ['特技', (p.trait || '無') + (p.traitDesc ? '：' + p.traitDesc : ''), 'trait', ''],
+      ['特技', (p.trait || '無') + (p.traitDesc ? '：' + p.traitDesc : ''), 'trait', traitTip(p.trait)],
       ['主公', S.lord || '無', '', ''],
       ['士氣', S.troops ? E.morale(S) + '（兵 ' + S.troops + '）' : '—', 'battle', ''],
       ['名望', String(S.fame), 'fame', ''],
@@ -325,6 +329,11 @@
         t = '📜 ' + esc(e.from || '有人') + '：' + esc(e.kind) + (e.post ? '「' + esc(e.post) + '」' : '');
         sub = (tier >= 0 ? '官階：' + E.rankName(tier) + '。' : '') + (tier >= 0 && tier < S.rank ? '比你現在的官階低，接受後官階不變，以原職兼領。' : '') + esc(e.note || '') + ((e.kind === '招攬' || e.kind === '投效') && e.from ? '（接受後主公改為' + esc(e.from) + '）' : '');
         yes = '接受'; no = '婉拒';
+      } else if (p.kind === 'duel') {
+        var dp = E.duelPlan(S, e);
+        t = '🗡 單挑：' + esc(e.name) + (e.n > 1 ? ' 等 ' + e.n + ' 人' : '');
+        sub = '對方武力約 ' + e.wu + (e.n > 1 ? '（多打一，每多一人算 +8）' : '') + '，你的武力 ' + S.player.stats['武力'] + (S.hurt && S.hurt !== '無' ? '（' + S.hurt + '）' : '') + '。勝算約 <b>' + Math.round(dp.p * 100) + '%</b>，輸了會受傷，差太多可能喪命。' + esc(e.why || '');
+        yes = '應戰'; no = '避戰';
       } else if (p.kind === 'troops') {
         var room = Math.max(0, E.troopCap(S) - S.troops);
         if (e.n < 0) { t = '⚔ 兵馬 ' + e.n; sub = esc(e.why || '') + '（現有 ' + S.troops + '，確認後剩 ' + Math.max(0, S.troops + e.n) + '。劇情沒有這回事就按「沒有」）'; yes = '確認'; no = '沒有'; }
@@ -1082,13 +1091,14 @@
       return '<tr><th title="' + esc(XX.STAT_TIP[k]) + '">' + k + '</th><td><b>' + st[k] + '</b> <small>' + E.statWord(st[k]) + (pot ? '・上限 ' + pot[k] : '') + '</small></td></tr>';
     }).join('') + '</table>';
   }
-  function traitTxt(n) { var t = XX.TRAITS.filter(function (x) { return x.name === n; })[0]; return n + (t && n !== '無' ? '：' + t.desc : '（沒有特別的專長）'); }
+  function traitTxt(n) { var t = XX.TRAITS.filter(function (x) { return x.name === n; })[0]; return n + (t && n !== '無' ? '：' + t.desc + (t.tip ? '。面板效果：' + t.tip : '') : '（沒有特別的專長）'); }
+  function traitTip(n) { var t = XX.TRAITS.filter(function (x) { return x.name === n; })[0]; return t && t.tip ? '面板效果：' + t.tip : ''; }
   function drawCreate() {
     if (cc.step === 0 && !cc.started && hasStart()) return openStart();
     var h = '<div class="cc"><h3>三國立志傳・創角</h3><div class="steps">' + STEPS.map(function (s, i) { return i === cc.step ? '<b>' + s + '</b>' : s; }).join(' ・ ') + '</div>';
     if (cc.step === 0) {
       h += '<p class="small">光和七年（西元 184 年）正月，黃巾將起。選一個出身，就從這裡開始你的一生。</p><div class="cards">' + XX.ORIGINS.map(function (o) {
-        return '<div class="card' + (cc.origin === o.id ? ' on' : '') + '" data-org="' + o.id + '"><span class="ic">' + o.icon + '</span><b>' + o.name + '</b><small>' + o.pitch + '</small><div class="hk">' + o.place + '・' + o.age + '歲・' + o.money + ' 錢</div></div>';
+        return '<div class="card' + (cc.origin === o.id ? ' on' : '') + '" data-org="' + o.id + '"><span class="ic">' + o.icon + '</span><b>' + o.name + '</b><small>' + o.pitch + '</small><div class="hk">擅長 ' + E.orgGood(o.id).join('、') + '（起點高、上限也高）<br>' + o.place + '・' + o.age + '歲・' + o.money + ' 錢</div></div>';
       }).join('') + '<div class="card adv" data-adv="1"><span class="ic">⚙</span><b>進階創角</b><small>自選勢力、地位、師父、開局事件，用點數配五維與特技。</small><div class="hk">點數制，可用代價換點</div></div></div>';
     } else if (cc.step === 1) {
       h += '<div class="fld"><label>名字</label><input id="ccName" maxlength="8" value="' + esc(cc.name) + '" placeholder="二到四個字"></div>' +
@@ -1333,9 +1343,7 @@
   }
   function aLeft() { return XX.ADV.BASE + aGain() - aSpend(); }
   function aStats() {
-    var st = {}, pot = {};
-    XX.STATS.forEach(function (k) { st[k] = XX.ADV.STAT_BASE + XX.ADV.STAT_STEP * (cc.a.sp[k] | 0); pot[k] = Math.min(100, st[k] + XX.ADV.POT_ADD); });
-    return { stats: st, pot: pot };
+    return E.advStats(cc.a.bg, cc.a.sp);
   }
   function chip(attr, val, on, label) { return '<button data-' + attr + '="' + esc(String(val)) + '"' + (on ? ' class="on"' : '') + '>' + label + '</button>'; }
   function ptsTxt(n) { return n > 0 ? '−' + n + ' 點' : n < 0 ? '+' + (-n) + ' 點' : '0 點'; }
@@ -1371,9 +1379,9 @@
         (a.ev === 'c' ? '<div class="fld"><textarea id="aEvText" maxlength="150" rows="3" style="width:100%;box-sizing:border-box;resize:vertical" placeholder="最多 150 字">' + esc(a.evText) + '</textarea></div>' : '');
     } else if (st === 6) {
       var S2 = aStats();
-      h += '<p class="small">五維基本 ' + XX.ADV.STAT_BASE + '，每點 +' + XX.ADV.STAT_STEP + '，每項最多 ' + XX.ADV.STAT_MAX_PT + ' 點；天賦上限＝開局數值＋' + XX.ADV.POT_ADD + '。</p><table class="stbl">' +
+      h += '<p class="small">五維的起點看出身（' + esc((aBg() || {}).name || '') + '擅長 ' + (E.orgGood(a.bg).join('、') || '—') + '）；每點 +' + XX.ADV.STAT_STEP + '，每項最多 ' + XX.ADV.STAT_MAX_PT + ' 點。天賦上限：出身擅長的項目＝開局 +25，其他 +15 到 +20。</p><table class="stbl">' +
         XX.STATS.map(function (k) {
-          return '<tr><th title="' + esc(XX.STAT_TIP[k]) + '">' + k + '</th><td><button class="btn sm" data-sdn="' + k + '">−</button> <b>' + S2.stats[k] + '</b> <button class="btn sm" data-sup="' + k + '">＋</button> <small>' + E.statWord(S2.stats[k]) + '</small></td></tr>';
+          return '<tr><th title="' + esc(XX.STAT_TIP[k]) + '">' + k + '</th><td><button class="btn sm" data-sdn="' + k + '">−</button> <b>' + S2.stats[k] + '</b> <button class="btn sm" data-sup="' + k + '">＋</button> <small>' + E.statWord(S2.stats[k]) + '・上限 ' + S2.pot[k] + '</small></td></tr>';
         }).join('') + '</table>' +
         '<div class="fld"><label>特技</label><div class="chips">' + chip('atr', '', !a.pickTrait, '隨機（不花點）') +
         XX.TRAITS.filter(function (t) { return t.name !== '無'; }).map(function (t) { return chip('atr', t.name, a.pickTrait && a.trait === t.name, t.name); }).join('') + '</div>' +
@@ -1498,8 +1506,9 @@
     var f = e.target.closest('[data-foe]');
     if (f && S) { if (f.dataset.foe === 'go') openBattle(); else { delete S.foe; save(); render(); } return; }
     var b = e.target.closest('[data-pend]'); if (!b || !S) return;
-    var pre = RW.snap(), msg = E.resolvePending(S, +b.dataset.pend, b.dataset.ok === '1');
-    if (msg) act(msg + '（面板已更新官職與主公，請寫出後續。）', pre); else { save(); render(); }
+    var pk = (S.pending[+b.dataset.pend] || {}).kind, pre = RW.snap(), msg = E.resolvePending(S, +b.dataset.pend, b.dataset.ok === '1');
+    if (msg && pk === 'duel') act(msg, pre, ['hurt', 'fame', 'merit', 'exp', 'duel']);
+    else if (msg) act(msg + '（面板已更新官職與主公，請寫出後續。）', pre); else { save(); render(); }
   });
 
   /* ---------- 研習、隱居、升遷 ---------- */
@@ -1511,19 +1520,23 @@
   function targets() { return XX.STATS.concat((S.arts || []).filter(function (a) { return a.lv < XX.ART_LV.length - 1; }).map(function (a) { return a.name; })); }
   function openStudy() {
     var why = E.canStudy(S); if (why) return modal('<h3>📚 研習</h3><p>' + why + '</p>');
-    var t = E.teacher(S), sel = XX.STATS[0];
+    var t = E.teacher(S), sel = XX.STATS[0], tutor = false;
     function draw() {
-      var isStat = XX.STATS.indexOf(sel) >= 0, rate = isStat ? E.studyRate(S, sel) : 0;
+      var isStat = XX.STATS.indexOf(sel) >= 0, canTu = isStat && !t; if (!canTu) tutor = false;
+      var rate = isStat ? E.studyRate(S, sel, tutor) : 0;
       modal('<h3>📚 研習</h3><p class="small">在' + esc(S.place || '原地') + '專心研習一項能力或技藝。' + (t ? '師父' + esc(t) + '在身邊，速度 ×1.5。' : '身邊沒有師父。') + '離天賦上限越近越慢。每 3 個月養傷一級。</p>' +
         '<div class="chips">' + targets().map(function (k) { return chip('stg', k, sel === k, esc(k) + (XX.STATS.indexOf(k) >= 0 ? ' ' + S.player.stats[k] + '/' + S.player.pot[k] : '')); }).join('') + '</div>' +
         '<p class="small">' + (isStat ? (rate ? '每月約 +' + (Math.round(rate * 10) / 10) : '已到天賦上限，研習不會再進步。') : '技藝每升一級要（目前等級＋1）×3 個月。') + '</p>' +
-        '<div class="chips">' + [1, 3, 6, 12].map(function (m) { return '<button data-mon="' + m + '">' + m + ' 個月' + (isStat && rate ? '<br><small>約 +' + Math.floor(rate * m) + '</small>' : '') + '</button>'; }).join('') + '</div>');
+        '<div class="chips">' + [1, 3, 6, 12].map(function (m) { return '<button data-mon="' + m + '">' + m + ' 個月' + (isStat && rate ? '<br><small>約 +' + Math.floor(rate * m) + '</small>' : '') + (tutor ? '<br><small>束脩 ' + XX.TUTOR_FEE * m + '</small>' : '') + '</button>'; }).join('') + '</div>' +
+        (canTu ? '<p><label class="ck"><input type="checkbox" id="stTu"' + (tutor ? ' checked' : '') + '> 花錢延請先生（每月束脩 ' + XX.TUTOR_FEE + ' 錢，速度 ×1.3；你有 ' + S.money + ' 錢）</label></p>' : ''));
+      if ($('stTu')) $('stTu').onchange = function () { tutor = this.checked; draw(); };
       $('mBody').onclick = function (e) {
         var g = e.target.closest('[data-stg]'); if (g) { sel = g.dataset.stg; draw(); return; }
         var b = e.target.closest('[data-mon]'); if (!b) return;
-        var pre = RW.snap(), r = E.study(S, sel, +b.dataset.mon); closeModal(); $('mBody').onclick = null;
+        if (tutor && S.money < XX.TUTOR_FEE * +b.dataset.mon) return toast('錢不夠付束脩');
+        var pre = RW.snap(), r = E.study(S, sel, +b.dataset.mon, tutor); closeModal(); $('mBody').onclick = null;
         if (!r) return toast('找不到這門技藝');
-        act('【研習】在' + (S.place || '原地') + '研習' + r.target + r.months + '個月' + (r.teacher ? '，' + r.teacher + '在旁指點' : '') + '。（面板已結算：' + r.target + ' ' + r.before + '→' + r.after + '。期間天下大事：' + firedTxt(r.fired) + '）請描寫研習的過程與心得，不改變結果；時間與成長面板已算好，不要再送 time、exp。', pre, ['time', 'exp', 'troops']);
+        act('【研習】在' + (S.place || '原地') + '研習' + r.target + r.months + '個月' + (r.teacher ? '，' + r.teacher + '在旁指點' : r.fee ? '，花' + r.fee + '錢延請了先生（面板已扣）' : '') + '。（面板已結算：' + r.target + ' ' + r.before + '→' + r.after + '。期間天下大事：' + firedTxt(r.fired) + '）請描寫研習的過程與心得，不改變結果；時間與成長面板已算好，不要再送 time、exp。', pre, ['time', 'exp', 'troops'].concat(r.fee ? ['money'] : []));
       };
     }
     draw();
@@ -1556,21 +1569,23 @@
     var need = E.needMerit(S);
     if (!E.canPromote(S)) return modal('<h3>🎖 升遷</h3><p>功績還不夠：' + S.merit + '／' + need + '。立功、辦事、打勝仗都會累積功績。</p>');
     if (S.hurt === '瀕死') return modal('<h3>🎖 升遷</h3><p>傷勢瀕死，先養傷吧。</p>');
-    var track = E.isMil(S) ? 'mil' : 'civ';
+    var track = E.isMil(S) ? 'mil' : 'civ', gift = 0;
     function draw() {
-      var r = E.promoParts(S, track);
+      if (gift && S.money < E.giftCost(S, gift)) gift = 0;
+      var r = E.promoParts(S, track, gift);
       modal('<h3>🎖 升遷：' + esc(E.rankName(r.target)) + '</h3>' +
         '<div class="chips">' + chip('ptk', 'civ', track === 'civ', '走文職') + chip('ptk', 'mil', track === 'mil', '走武職') + '</div>' +
         '<p>成功率 <b>' + r.rate + '%</b>（不保證；失敗會折損兩成功績，下次機會稍高）</p><ul class="small brk">' +
         r.parts.map(function (p) { return '<li>' + esc(p[0]) + '：' + (p[1] >= 0 ? '+' : '') + p[1] + '</li>'; }).join('') + '</ul>' +
+        '<div class="fld"><label>打點（成不成都花掉；你有 ' + S.money + ' 錢）</label><div class="chips">' + [[0, '不送'], [1, '薄禮 +5%'], [2, '厚禮 +12%']].map(function (x) { var c = E.giftCost(S, x[0]); return '<button data-gft="' + x[0] + '"' + (gift === x[0] ? ' class="on"' : '') + (c > S.money ? ' disabled' : '') + '>' + x[1] + (c ? '<br><small>' + c + ' 錢</small>' : '') + '</button>'; }).join('') + '</div></div>' +
         '<p class="small">會花掉一個月打點、等候詔命。成功後面板給一個通稱官職，AI 可以再用授官給你具體的職位。</p>' +
         '<div class="nav"><button class="btn" data-a="close">再等等</button><button class="btn pri" id="prGo">求升遷</button></div>');
-      $('mBody').onclick = function (e) { var g = e.target.closest('[data-ptk]'); if (g) { track = g.dataset.ptk; draw(); } };
+      $('mBody').onclick = function (e) { var g = e.target.closest('[data-ptk]'); if (g) { track = g.dataset.ptk; draw(); return; } var f = e.target.closest('[data-gft]'); if (f && !f.disabled) { gift = +f.dataset.gft; draw(); } };
       $('prGo').onclick = function () {
-        var pre = RW.snap(), x = E.promote(S, track); closeModal(); $('mBody').onclick = null;
+        var pre = RW.snap(), x = E.promote(S, track, gift); closeModal(); $('mBody').onclick = null;
         if (!x) return;
         toast(x.ok ? '升遷成功！' : '這次沒能升上');
-        act('【升遷】求升' + x.target + '（成功率' + x.rate + '%）：' + (x.ok ? '成功，就任' + x.office : '沒有成功') + '。期間天下大事：' + firedTxt(x.fired) + '請描寫打點、等候與結果，不改變結果；官職、功績與時間面板已算好。', pre, ['time', 'merit', 'offer']);
+        act('【升遷】求升' + x.target + '（成功率' + x.rate + '%）：' + (x.ok ? '成功，就任' + x.office : '沒有成功') + (x.cost ? '；打點花了' + x.cost + '錢（面板已扣，不要再送 money）' : '') + '。期間天下大事：' + firedTxt(x.fired) + '請描寫打點、等候與結果，不改變結果；官職、功績與時間面板已算好。', pre, ['time', 'merit', 'offer'].concat(x.cost ? ['money'] : []));
       };
     }
     draw();

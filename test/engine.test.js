@@ -124,7 +124,7 @@ t('兵力折損也要玩家確認：確認才扣，按沒有不扣', function ()
 });
 t('出征：沒兵不能打', function () { var s = fresh(); s.troops = 0; assert.strictEqual(E.battle(s, { foe: { name: '賊', n: 100, tong: 40, wu: 40 } }), null); });
 t('出征：自訂戰事會算傷亡、功績、士氣，時間過一個月', function () {
-  var s = fresh(); s.troops = 500; var m0 = s.time.month;
+  var s = fresh(); s.troops = 500; s.money = 100000; var m0 = s.time.month;
   var r = E.battle(s, { foe: { name: '黃巾流寇', n: 500, tong: 40, wu: 45 }, t: '平原', tac: 'front' });
   assert.ok(r && XX.TIMELINE && ['大勝', '小勝', '小敗', '大敗'].indexOf(r.grade) >= 0);
   assert.strictEqual(s.troops, 500 - r.loss);
@@ -262,6 +262,54 @@ t('認不出的官名不白升；試守升到本階就真除；隱居與黃巾�
   up(); assert.strictEqual(s.office, '中郎將');
   s = fresh(); s.rank = 3; s.office = '渠帥'; var m0 = s.money; E.advance(s, 'month', 2); assert.strictEqual(s.money, m0, '黃巾不領俸');
   s = fresh(); s.rank = 3; s.office = '縣令'; s.money = 0; E.seclude(s, 2); assert.strictEqual(s.money, 0, '隱居不領俸');
+});
+t('出身決定五維起點與上限；進階創角照出身給基礎值', function () {
+  var a = E.advStats('qishou', {}), b = E.advStats('hanmen', {});
+  assert.ok(a.stats['武力'] > b.stats['武力'] && b.stats['智力'] > a.stats['智力']);
+  assert.strictEqual(a.pot['武力'] - a.stats['武力'], 25); assert.strictEqual(a.pot['政治'] - a.stats['政治'], 15);
+  assert.deepStrictEqual(Array.from(E.orgGood('qishou')), ['武力', '統率']);
+  var hi = 0, lo = 0; for (var i = 0; i < 200; i++) { var r = E.rollStats('youxia'); hi += r.pot['武力'] - r.stats['武力']; lo += r.pot['政治'] - r.stats['政治']; }
+  assert.ok(hi / 200 > lo / 200 + 6, '本業的成長空間比較大');
+});
+t('軍餉：每月扣，有官職只貼零頭；發不出來逃兵掉士氣；屯田打六折', function () {
+  var s = fresh(); s.troops = 100; s.money = 5000; E.advance(s, 'month', 1);
+  assert.strictEqual(s.money, 5000 - 1500, '布衣養私兵每兵 15');
+  s = fresh(); s.rank = 2; s.office = '軍候'; s.troops = 900; s.money = 0; E.advance(s, 'month', 1);
+  assert.strictEqual(s.money, XX.SALARY[2] - 450, '有官職貼 15×√900');
+  s = fresh(); s.troops = 100; s.money = 0; E.advance(s, 'month', 1);
+  assert.strictEqual(s.troops, 95); assert.ok(s.morale < 60 && /軍餉發不出來/.test(s.fix || ''));
+  s = fresh(); s.player.trait = '屯田'; s.troops = 100; s.money = 5000; E.advance(s, 'month', 1); assert.strictEqual(s.money, 5000 - 900);
+});
+t('實戰成長變慢：高數值難漲；升遷打點花錢換成功率；束脩換研習速度', function () {
+  var s = fresh(); s.player.stats['武力'] = 80; s.player.pot['武力'] = 84; var n = 0;
+  for (var i = 0; i < 400; i++) { s.player.stats['武力'] = 80; n += E.apply(s, [{ type: 'exp', stat: '武力' }]) && s.player.stats['武力'] > 80 ? 1 : 0; }
+  assert.ok(n < 60, '80/84 時四百次只該漲幾十次，實際 ' + n);
+  s = fresh(); s.merit = 9999; s.money = 100000;
+  var p0 = E.promoParts(s, 'mil', 0).rate, p2 = E.promoParts(s, 'mil', 2);
+  assert.strictEqual(p2.rate, Math.min(95, p0 + 12)); assert.strictEqual(p2.cost, XX.SALARY[1] * 10);
+  E.promote(s, 'mil', 2); assert.ok(s.money <= 100000 - XX.SALARY[1] * 10);
+  s.money = 0; assert.strictEqual(E.promoParts(s, 'mil', 2).gift, 0, '沒錢不能打點');
+  s = fresh(); s.money = 10000; var r0 = E.studyRate(s, '政治'), r1 = E.studyRate(s, '政治', true);
+  assert.ok(Math.abs(r1 / r0 - 1.3) < 0.01); var x = E.study(s, '政治', 2, true); assert.strictEqual(x.fee, XX.TUTOR_FEE * 2); assert.ok(s.money <= 10000 - x.fee);
+});
+t('單挑由面板判定：名將武力照表、勝算看武力差、多打一更難、結果寫進訊息', function () {
+  var s = fresh(); s.player.stats['武力'] = 67;
+  E.apply(s, [{ type: 'duel', name: '龐德', wu: 60 }]);
+  var p = s.pending[s.pending.length - 1]; assert.strictEqual(p.kind, 'duel'); assert.strictEqual(p.e.wu, 92, 'AI 寫弱也照表');
+  assert.ok(E.duelPlan(s, p.e).p <= 0.02 + 1e-9);
+  assert.ok(E.duelPlan(s, { wu: 67, n: 1 }).p === 0.5 && E.duelPlan(s, { wu: 67, n: 2 }).p < 0.2);
+  assert.strictEqual(E.duelWu('無名校尉', 99), 88);
+  var win = 0; for (var i = 0; i < 300; i++) { var z = fresh(); z.player.stats['武力'] = 67; if (E.duel(z, { name: '龐德', wu: 92, n: 2 }).win) win++; }
+  assert.ok(win < 20, '67 打龐德加閻行幾乎不可能贏，實際 ' + win + '/300');
+  var m = E.resolvePending(s, s.pending.length - 1, true); assert.ok(/^【單挑】/.test(m) && /不要再送 hurt/.test(m));
+  E.apply(s, [{ type: 'duel', name: '管亥', wu: 82 }]); assert.ok(/^【避戰】/.test(E.resolvePending(s, s.pending.length - 1, false)));
+});
+t('特技有面板效果：仁德兵馬上限、鬼謀奇襲、理財俸祿、練兵士氣', function () {
+  var s = fresh(), c0 = E.troopCap(s); s.player.trait = '仁德'; assert.strictEqual(E.troopCap(s), Math.round(c0 * 1.2));
+  s = fresh(); s.troops = 500; var o = { foe: { name: 'a', n: 500, tong: 60, wu: 60 }, tac: 'raid' }, a = E.battlePlan(s, o).p; s.player.trait = '鬼謀'; assert.ok(E.battlePlan(s, o).p > a);
+  s = fresh(); s.player.trait = '理財'; s.rank = 3; s.office = '縣令'; var m0 = s.money; E.advance(s, 'month', 1); assert.strictEqual(s.money, m0 + Math.round(XX.SALARY[3] * 1.3));
+  s = fresh(); s.player.trait = '練兵'; s.morale = 60; E.advance(s, 'month', 4); assert.strictEqual(s.morale, 70);
+  XX.TRAITS.forEach(function (t) { if (t.name !== '無') assert.ok(t.tip, t.name + ' 要有面板效果說明'); });
 });
 t('出征：大戰不在時間窗內就不能參加', function () {
   var s = fresh(); s.troops = 300;

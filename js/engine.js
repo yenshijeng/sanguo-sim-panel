@@ -73,7 +73,7 @@ XX.engine = (function () {
   function needMerit(s) { return (XX.RANKS[s.rank] || {}).need || 0; }
   function canPromote(s) { return s.rank < XX.RANKS.length - 1 && s.merit >= needMerit(s); }
   function cashCap(s) { var c = (XX.RANKS[s.rank] || XX.RANKS[0]).cash; return traitFx(s).money ? Math.round(c * 1.5) : c; }
-  function troopCap(s) { return (XX.RANKS[s.rank] || XX.RANKS[0]).troops; }
+  function troopCap(s) { return Math.round((XX.RANKS[s.rank] || XX.RANKS[0]).troops * (traitFx(s).cap || 1)); }
   function npcAge(s, v) { return v && v.age ? v.age + Math.max(0, s.time.year - (v.ageAt || s.time.year)) : 0; }
 
   function nextEvent(s) {
@@ -127,6 +127,8 @@ XX.engine = (function () {
     if (!s.time.day) s.time.day = 1;
     if (!s.world) s.world = { fired: [] };
     if (s.log && s.player && !s.fixDemote) fixDemote(s);
+    /* 舊存檔：出身擅長的項目，天賦上限補 5（新版本業的成長空間比較大）。只補一次，不回收已有的數值 */
+    if (s.player && s.player.pot && !s.potFix) { s.potFix = 1; if (s.player.origin && s.player.origin !== 'adv') orgGood(s.player.origin).forEach(function (k) { s.player.pot[k] = Math.min(100, (s.player.pot[k] || 0) + 5); }); }
     if (s.player && XX.TRAIT_OLD && s.player.traitDesc && XX.TRAIT_OLD[s.player.trait] === s.player.traitDesc) s.player.traitDesc = traitDesc(s.player.trait);
     if (!s.world.news) s.world.news = [];
     if (!s.world.broken) s.world.broken = [];
@@ -160,10 +162,19 @@ XX.engine = (function () {
       var b = XX.ROLL.lo + Math.floor(rnd() * (XX.ROLL.hi - XX.ROLL.lo + 1));
       var v = Math.round((a + b) / 2) + (o.bias[k] || 0) + Math.floor(rnd() * 7) - 3;
       st[k] = clamp(v, 15, 85);
-      pot[k] = clamp(st[k] + 10 + Math.floor(rnd() * 21), st[k], 100);
+      pot[k] = clamp(st[k] + potAdd(o.id, k) - 8 + Math.floor(rnd() * 11), st[k], 100);
     });
     return { stats: st, pot: pot };
   }
+  /* 出身決定五維的起點與成長空間：本業（加成 6 以上）上限多 25，沾邊的 20，其他 15 */
+  function orgBias(id, k) { var o = XX.ORIGINS.filter(function (x) { return x.id === id; })[0]; return (o && o.bias[k]) || 0; }
+  function potAdd(id, k) { var b = orgBias(id, k); return b >= 6 ? 25 : b > 0 ? 20 : 15; }
+  function advStats(id, sp) {
+    var st = {}, pot = {};
+    STATS().forEach(function (k) { st[k] = XX.ADV.STAT_BASE + orgBias(id, k) + XX.ADV.STAT_STEP * ((sp && sp[k]) | 0); pot[k] = Math.min(100, st[k] + potAdd(id, k)); });
+    return { stats: st, pot: pot };
+  }
+  function orgGood(id) { return STATS().filter(function (k) { return orgBias(id, k) >= 6; }); }
   function baseState(c, conv) {
     return {
       ver: 1, conv: conv || '', created: Date.now(),
@@ -176,7 +187,7 @@ XX.engine = (function () {
       life: { age: 18 }, hurt: '無',
       time: { year: XX.START.year, month: XX.START.month, day: 1, shi: XX.START.shi },
       place: '', arts: [], items: [], npcs: {}, quests: [], lore: [], log: [], sprog: {},
-      world: { fired: [], broken: [], news: [], uniq: {} }, pending: [], dead: false, opt: { art: true }
+      world: { fired: [], broken: [], news: [], uniq: {} }, pending: [], dead: false, potFix: 1, opt: { art: true }
     };
   }
   function traitDesc(name) { var t = XX.TRAITS.filter(function (x) { return x.name === name; })[0]; return t ? t.desc : ''; }
@@ -366,11 +377,27 @@ XX.engine = (function () {
     while (t.month > 12) { t.month -= 12; t.year++; }
     var fired = fireTimeline(s, before, t.year * 12 + t.month);
     /* 士氣每月往 60 回一點點 */
-    for (var k = before; k < t.year * 12 + t.month; k++) { var mo = typeof s.morale === 'number' ? s.morale : 60; s.morale = mo > 60 ? Math.max(60, mo - 3) : Math.min(60, mo + 3); }
+    var mb = traitFx(s).drill || 60;
+    for (var k = before; k < t.year * 12 + t.month; k++) { var mo = typeof s.morale === 'number' ? s.morale : 60; s.morale = mo > mb ? Math.max(mb, mo - 3) : Math.min(mb, mo + 3); }
     for (var y = y0; y < t.year && !s.dead; y++) ageYear(s);
-    var mos = t.year * 12 + t.month - before, sal = (XX.SALARY || [])[s.rank] || 0;
+    var mos = t.year * 12 + t.month - before, sal = Math.round(((XX.SALARY || [])[s.rank] || 0) * (traitFx(s).sal || 1));
     if (mos > 0 && sal && s.office && !s.dead && !s.noSal && !XX.NOSAL.test(s.office)) { s.money += sal * mos; log(s, '俸祿+' + sal * mos + '錢（' + s.office + '，' + mos + '個月）。'); }
+    /* 軍餉：每月扣；發不出來就掉士氣、逃兵 */
+    var paid = 0, desert = 0;
+    for (var q = 0; q < mos && !s.dead && s.troops > 0; q++) {
+      var pay = troopPay(s);
+      if (s.money >= pay) { s.money -= pay; paid += pay; }
+      else { paid += s.money; s.money = 0; var dz = Math.max(1, Math.round(s.troops * 0.05)); s.troops -= dz; desert += dz; s.morale = clamp(morale(s) - 8, 10, 100); }
+    }
+    if (paid || desert) log(s, '軍餉-' + paid + '錢' + (desert ? '，發不出餉，逃了' + desert + '人，剩' + s.troops + '，士氣跌到' + morale(s) : '') + '。');
+    if (desert) addFix(s, '玩家的軍餉發不出來，部下逃了' + desert + '人、剩' + s.troops + '人，士氣低落；請在劇情裡交代，錢的數字照面板');
     return fired;
+  }
+  /* 每月軍餉（自己要出的部分）：沒有官職養私兵，每兵 15 錢；有官職大部分由公家出，自己貼 15×√兵數 */
+  function troopPay(s) {
+    var n = s.troops | 0; if (n < 1) return 0;
+    var base = s.office && s.rank > 0 ? XX.PAY_PRIV * Math.sqrt(n) : XX.PAY_PRIV * n;
+    return Math.round(base * (traitFx(s).farm || 1));
   }
   function parseTime(str) {
     var m = String(str || '').match(/(\d+)\s*(個)?\s*(時辰|日|天|月|年)/);
@@ -492,10 +519,11 @@ XX.engine = (function () {
     if (!(stat in st)) return 0;
     var cap = Math.max(pot[stat] || st[stat], st[stat]);
     if (st[stat] >= cap || st[stat] >= 100) return 0;
-    var g = st[stat] < 50 && rnd() < 0.3 ? 2 : 1;
-    g = Math.min(g, cap - st[stat]);
-    st[stat] += g;
-    return g;
+    /* 實戰不是每次都有長進：離上限越近、數值越高越難（60 以上六成、75 以上三成五），高處主要靠研習與名師 */
+    var ch = clamp((cap - st[stat]) / 20, 0.1, 1) * (st[stat] < 60 ? 1 : st[stat] < 75 ? 0.6 : 0.35);
+    if (rnd() >= ch) return 0;
+    st[stat] += 1;
+    return 1;
   }
   function apply(s, events) {
     migrate(s);
@@ -646,6 +674,12 @@ XX.engine = (function () {
           if (e.from && s.player.name && String(e.from).indexOf(s.player.name) >= 0) { log(s, '（略過一筆來自玩家自己的' + (e.kind || '授官') + '）'); break; }
           s.pending.push({ kind: 'offer', e: { from: String(e.from || '').slice(0, 20), kind: String(e.kind || '授官'), post: String(e.post || '').slice(0, 20), note: String(e.note || '').slice(0, 80) } });
           break;
+        case 'duel':
+          if (!e.name || s.dead) break;
+          var dn = String(e.name).slice(0, 12);
+          s.pending = s.pending.filter(function (x) { return x.kind !== 'duel'; });
+          s.pending.push({ kind: 'duel', e: { name: dn, wu: duelWu(dn, e.wu), n: clamp(e.n | 0, 1, 6), why: String(e.why || '').slice(0, 40) } });
+          break;
         case 'quest':
           if (!e.name) break;
           var qq = s.quests.filter(function (x) { return x.name === e.name; })[0];
@@ -707,6 +741,10 @@ XX.engine = (function () {
       if (add < e.n) addFix(s, '玩家的官階只能統領' + cap + '人，多出的' + (e.n - add) + '人沒有收編，請在劇情中交代他們的去處');
       return '';
     }
+    if (p.kind === 'duel') {
+      if (!accept) { log(s, '沒有和' + e.name + '交手。'); return '【避戰】我沒有應' + e.name + '的單挑，設法避開。請寫出後果（對方的反應、旁人怎麼看），不要寫成我贏了。'; }
+      return duel(s, e).msg;
+    }
     if (p.kind === 'offer') {
       var who = e.from || '對方';
       if (!accept) {
@@ -745,9 +783,9 @@ XX.engine = (function () {
     return Object.keys(s.npcs || {}).filter(function (n) { var v = s.npcs[n]; return !v.gone && v.rel === '師徒' && near(v.where, s.place); })[0] || '';
   }
   /* 每月研習速度（點數）：基礎 × 師父 × 特技 × 離上限的距離 × 年輕 × 傷勢 */
-  function studyRate(s, stat) {
+  function studyRate(s, stat, tutor) {
     var st = s.player.stats[stat], pot = Math.max(s.player.pot[stat] || st, st), fx = traitFx(s);
-    var r = XX.STUDY_PER_MONTH * (teacher(s) ? 1.5 : 1) * (fx.study && fx.study[0] === stat ? fx.study[1] : 1);
+    var r = XX.STUDY_PER_MONTH * (teacher(s) ? 1.5 : tutor ? 1.3 : 1) * Math.max(fx.study && fx.study[0] === stat ? fx.study[1] : 1, fx.studyAll || 1);
     r *= clamp((pot - st) / 20, 0.1, 1);
     if (s.life.age < 25) r *= 1.2;
     if (s.hurt === '重傷') r *= 0.5;
@@ -770,12 +808,14 @@ XX.engine = (function () {
     return ups;
   }
   /* 研習 target：五維之一，或一門技藝的名字；months 1–12 */
-  function study(s, target, months) {
+  function study(s, target, months, tutor) {
     months = Math.max(1, Math.min(12, months | 0));
-    var t = teacher(s), before, after, gain = 0, art = null;
+    var t = teacher(s), before, after, gain = 0, art = null, fee = 0;
+    tutor = !!tutor && !t && STATS().indexOf(target) >= 0 && s.money >= XX.TUTOR_FEE * months;
+    if (tutor) { fee = XX.TUTOR_FEE * months; s.money -= fee; }
     if (STATS().indexOf(target) >= 0) {
       before = s.player.stats[target];
-      gain = addStatProg(s, target, studyRate(s, target) * months);
+      gain = addStatProg(s, target, studyRate(s, target, tutor) * months);
       after = s.player.stats[target];
     } else {
       art = s.arts.filter(function (a) { return a.name === target; })[0];
@@ -784,8 +824,48 @@ XX.engine = (function () {
     }
     var fired = advance(s, 'month', months);
     healSteps(s, Math.floor(months / 3) * (traitFx(s).heal || 1));
-    log(s, '研習' + target + months + '個月' + (t ? '（' + t + '指點）' : '') + '：' + before + '→' + after + '。');
-    return { target: target, months: months, before: before, after: after, gain: gain, teacher: t, fired: fired, art: !!art };
+    log(s, '研習' + target + months + '個月' + (t ? '（' + t + '指點）' : fee ? '（延請先生，束脩' + fee + '錢）' : '') + '：' + before + '→' + after + '。');
+    return { target: target, months: months, before: before, after: after, gain: gain, teacher: t, fee: fee, fired: fired, art: !!art };
+  }
+  /* ---------- 單挑（面板判定）---------- */
+  function duelWu(name, wu) {
+    var g = XX.GENERALS || {}, k = Object.keys(g).filter(function (n) { return String(name).indexOf(n) >= 0; })[0];
+    return k ? g[k] : clamp((wu | 0) || 60, 30, 88);
+  }
+  /* 勝算看武力差（多打一每多一人算對方 +8）：差 0 五成、低 5 約 28%、低 10 約 13%、低 18 約 3% */
+  function duelPlan(s, e) {
+    var fx = traitFx(s), my = s.player.stats['武力'] + (fx.duel || 0) + ({ '輕傷': -5, '重傷': -15, '瀕死': -40 }[s.hurt] || 0);
+    var foe = e.wu + (Math.max(1, e.n | 0) - 1) * 8, d = my - foe;
+    return { my: my, foe: foe, d: d, p: clamp(1 / (1 + Math.pow(10, -d / 12)), 0.02, 0.95) };
+  }
+  function takeHurt(s, nv, why) {
+    var cur = HURT.indexOf(s.hurt); if (cur < 0) cur = 0;
+    var lv = Math.max(cur, nv); if (cur >= 2 && nv >= 2) lv = cur + 1;
+    if (lv >= 4) { die(s, why); return '身亡'; }
+    s.hurt = HURT[lv]; return HURT[lv];
+  }
+  function duel(s, e) {
+    var pl = duelPlan(s, e), u = rnd(), win = u < pl.p, r = rnd(), res, hurt = '', fame = 0, merit = 0;
+    var who = e.name + (e.n > 1 ? '等' + e.n + '人' : ''), famous = e.wu >= 85;
+    if (win) {
+      var big = (pl.p - u) / pl.p >= 0.5;
+      res = big ? '大勝，' + e.name + '負傷落敗' : '險勝，逼退了' + e.name;
+      if (!big && r < 0.3) hurt = takeHurt(s, 1, '');
+      fame = famous ? 5 : e.wu >= 70 ? 2 : 1; merit = Math.min(10, Math.round(needMerit(s) * 0.05));
+    } else {
+      var bad = (u - pl.p) / (1 - pl.p) >= 0.5, nv;
+      if (bad) nv = pl.d <= -20 ? (r < 0.2 ? 4 : r < 0.6 ? 3 : 2) : pl.d <= -10 ? (r < 0.05 ? 4 : r < 0.3 ? 3 : 2) : (r < 0.3 ? 2 : 1);
+      else nv = r < 0.6 ? 1 : 0;
+      res = bad ? '慘敗' : '不敵敗退';
+      if (nv) hurt = takeHurt(s, nv, '與' + e.name + '單挑，死於' + (s.place || '陣前'));
+      fame = famous ? 0 : -1;
+    }
+    s.fame = Math.max(0, s.fame + fame); s.merit += merit;
+    var ex = s.dead ? 0 : gainExp(s, '武力');
+    log(s, '單挑' + who + '（武力' + e.wu + '，勝算' + Math.round(pl.p * 100) + '%）：' + res + (hurt ? '，本人' + hurt : '') + (fame ? '，名望' + (fame > 0 ? '+' : '') + fame : '') + (merit ? '，功績+' + merit : '') + (ex ? '，武力+' + ex : '') + '。');
+    var msg = '【單挑】我與' + who + '交手（對方武力約' + e.wu + '，我的勝算' + Math.round(pl.p * 100) + '%）：' + res + (hurt ? '，我' + hurt : '，我沒有受傷') + '。' +
+      '請照這個結果描寫過程，不改變勝負與傷勢；演義名將只會敗走或負傷，不在這裡戰死；傷勢、名望、功績、成長面板已記，不要再送 hurt、fame、merit、exp、duel。';
+    return { win: win, p: Math.round(pl.p * 100), res: res, hurt: hurt, died: !!s.dead, msg: msg };
   }
   /* 隱居：月數 1–120；focus 為五維或技藝（可省略）。每年家用照官階扣；傷慢慢好；天下照常運轉 */
   function upkeep(s) { var u = (XX.RANKS[s.rank] || XX.RANKS[0]).upkeep; return Math.round(u * (traitFx(s).money || 1)); }
@@ -808,7 +888,9 @@ XX.engine = (function () {
     return { months: done, focus: focus || '', before: b0, after: a1, cost: cost, short: short, fired: fired, dead: !!s.dead };
   }
   /* 升遷成功率：目標官階基礎＋相關能力＋魅力＋名望＋德望＋有人說話＋傷勢＋失敗經驗＋特技；3–95 */
-  function promoParts(s, track) {
+  /* 打點：0 不送、1 薄禮（目標官階三個月俸祿，+5%）、2 厚禮（十個月俸祿，+12%）。成不成都花掉 */
+  function giftCost(s, g) { return ((XX.SALARY || [])[Math.min(s.rank + 1, XX.RANKS.length - 1)] || 0) * [0, 3, 10][g | 0]; }
+  function promoParts(s, track, gift) {
     var target = s.rank + 1, P = [], st = s.player.stats, fx = traitFx(s);
     var mil = track ? track === 'mil' : isMil(s);
     P.push(['基礎（' + rankName(target) + '）', (XX.RANKS[target] || {}).base || 0]);
@@ -822,12 +904,15 @@ XX.engine = (function () {
     var h = { '輕傷': -10, '重傷': -25 }[s.hurt] || 0; if (h) P.push(['傷勢', h]);
     var f = Math.min(15, (s.fails || 0) * 5); if (f) P.push(['之前沒升上的經驗', f]);
     var tb = (fx.brk || 0) + (mil ? fx.mil || 0 : fx.civ || 0); if (tb) P.push(['特技：' + s.player.trait, tb]);
+    gift = gift | 0; if (gift && s.money < giftCost(s, gift)) gift = 0;
+    if (gift) P.push([['', '打點：薄禮', '打點：厚禮'][gift] + '（' + giftCost(s, gift) + ' 錢）', [0, 5, 12][gift]]);
     var sum = P.reduce(function (t, x) { return t + x[1]; }, 0);
-    return { parts: P, rate: Math.max(3, Math.min(95, sum)), mil: mil, target: target };
+    return { parts: P, rate: Math.max(3, Math.min(95, sum)), mil: mil, target: target, gift: gift, cost: giftCost(s, gift) };
   }
-  function promote(s, track) {
+  function promote(s, track, gift) {
     if (!canPromote(s)) return null;
-    var pp = promoParts(s, track), ok = rnd() * 100 < pp.rate, need = needMerit(s), tname = rankName(pp.target);
+    var pp = promoParts(s, track, gift), ok = rnd() * 100 < pp.rate, need = needMerit(s), tname = rankName(pp.target);
+    if (pp.cost) { s.money -= pp.cost; log(s, '升遷打點花了' + pp.cost + '錢。'); }
     var fired = advance(s, 'month', 1);
     if (s.dead) return { ok: false, rate: pp.rate, target: tname, fired: fired };
     if (ok) {
@@ -838,10 +923,11 @@ XX.engine = (function () {
       else s.office = (pp.mil ? XX.RANK_MIL : XX.RANK_CIV)[pp.target] || tname;
       log(s, '升遷成功，晉為' + tname + '（' + s.office + '）！');
     } else {
-      s.merit = Math.max(0, s.merit - Math.round(need * 0.2)); s.fails++;
-      log(s, '這次沒能升上' + tname + '，功績折損' + Math.round(need * 0.2) + '。');
+      var lost = Math.round(need * (traitFx(s).failKeep ? 0.1 : 0.2));
+      s.merit = Math.max(0, s.merit - lost); s.fails++;
+      log(s, '這次沒能升上' + tname + '，功績折損' + lost + '。');
     }
-    return { ok: ok, rate: pp.rate, target: tname, office: s.office, mil: pp.mil, fired: fired };
+    return { ok: ok, rate: pp.rate, target: tname, office: s.office, mil: pp.mil, fired: fired, cost: pp.cost };
   }
 
   /* ---------- 地圖：地名對城、路程、勢力歸屬 ---------- */
@@ -933,6 +1019,8 @@ XX.engine = (function () {
     if (tac === 'raid') tm = 0.85 + st['智力'] / 200 + (wet ? 0.15 : 0) - (t === '城池（攻）' ? 0.1 : 0);
     else if (tac === 'hold') tm = t === '城池（守）' || t === '關隘' ? 1.35 : t === '城池（攻）' ? 0.85 : 1.05;
     else if (tac === 'charge') tm = 0.9 + st['武力'] / 250 + (t === '平原' ? 0.1 : 0) - (wet || t === '城池（攻）' || t === '關隘' ? 0.15 : 0);
+    tm += tac === 'raid' ? fx.raid || 0 : tac === 'hold' ? fx.hold || 0 : tac === 'charge' ? fx.charge || 0 : 0;
+    if (t === '平原') tm += fx.plain || 0;
     var P = Math.pow(Math.max(1, n), 0.85) * (0.4 + st['統率'] / 100) * (0.8 + st['武力'] / 250) * (0.6 + mo / 250) * tm * ter(1) * (1 + (fx.mil || 0) / 100);
     var E = Math.pow(Math.max(1, foe.n), 0.85) * (0.4 + foe.tong / 100) * (0.8 + foe.wu / 250) * (0.6 + 60 / 250) * ter(0);
     var p = Math.pow(P, 1.6) / (Math.pow(P, 1.6) + Math.pow(E, 1.6));
@@ -955,7 +1043,7 @@ XX.engine = (function () {
     }
     var u = rnd(), win = u < pl.p, g = win ? ((pl.p - u) / pl.p >= 0.5 ? 0 : 1) : ((u - pl.p) / (1 - pl.p) >= 0.5 ? 3 : 2), grade = GRADES[g];
     var lossR = [[0.03, 0.08], [0.08, 0.16], [0.15, 0.3], [0.3, 0.55]][g], foeR = [[0.3, 0.5], [0.15, 0.25], [0.08, 0.15], [0.03, 0.08]][g];
-    var lm = pl.tac === 'hold' ? 0.7 : pl.tac === 'charge' ? 1.25 : 1;
+    var fx = traitFx(s), lm = (pl.tac === 'hold' ? 0.7 * (fx.lossHold || 1) : pl.tac === 'charge' ? 1.25 : 1) * (fx.loss || 1);
     var loss = Math.min(s.troops, Math.round(s.troops * rr(lossR[0], lossR[1]) * lm));
     var foeLoss = Math.round(pl.foe.n * rr(foeR[0], foeR[1]) * (pl.tac === 'charge' ? 1.2 : 1));
     /* 功績看戰果、以寡擊眾、規模（敵軍不到這個官階兵馬上限三成就打折；演義大戰不打折） */
@@ -967,11 +1055,10 @@ XX.engine = (function () {
     if (size < 0.3 && fame > 1) fame = 1;
     var mo0 = morale(s);
     s.troops -= loss; s.merit += merit; s.fame = Math.max(0, s.fame + fame);
-    s.morale = clamp(mo0 + [12, 6, -10, -20][g], 10, 100);
-    var exps = [];
-    if (win || rnd() < 0.4) { var a = gainExp(s, '統率'); if (a) exps.push('統率+' + a); }
-    if (pl.tac === 'charge' || rnd() < 0.35) { var b = gainExp(s, '武力'); if (b) exps.push('武力+' + b); }
-    if (pl.tac === 'raid' && win) { var c = gainExp(s, '智力'); if (c) exps.push('智力+' + c); }
+    s.morale = clamp(mo0 + Math.round([12, 6, -10, -20][g] * (g >= 2 && fx.grit ? 0.5 : 1)), 10, 100);
+    /* 一場仗最多一項有長進：衝陣練武力，奇襲得手練智力，其餘練統率；而且不是每次都有（見 gainExp） */
+    var exps = [], es = pl.tac === 'charge' ? '武力' : pl.tac === 'raid' && win ? '智力' : win || rnd() < 0.4 ? '統率' : '';
+    if (es) { var a = gainExp(s, es); if (a) exps.push(es + '+' + a); }
     /* 本人傷勢 */
     var hurt = '', died = false, hp = [0.1, 0.18, 0.35, 0.55][g] + (pl.tac === 'charge' ? 0.12 : 0) - (st['武力'] - 50) / 500;
     if (rnd() < hp) {
@@ -1011,7 +1098,7 @@ XX.engine = (function () {
       '兵力': s.troops + '/' + troopCap(s) + '，士氣' + morale(s),
       '錢': s.money, '功績': s.merit + '/' + needMerit(s), '名望': s.fame, '德望': s.virtue,
       '傷': s.hurt, '地點': s.place || '未定', '時間': timeLabel(s),
-      '數值規則': '錢用 money 事件（五銖錢），不要把錢當物品；賞賜的金帛要換算成錢送 money（黃金一斤約一萬錢、一貫一千錢、絹一匹約五百錢），不要只寫在正文；俸祿面板每月自動發，不要另送；能不能買照面板上的錢，錢夠就照常成交；這個官階每回合錢的收入上限' + cashCap(s) + '、功績上限' + meritCap(s) + '，超過不入帳；兵馬增減用 troops（正數增加、負數折損，都由玩家確認才算）；n 是這回合新發生的變化，不是剩下的人數，面板上的兵力已經是現況，不要為了對齊人數再送一筆；官職、主公只能由玩家接受 offer 或按【升遷】改變，劇情不得自行寫玩家升官；五維成長只送 exp 事件，由面板決定加多少；部隊士氣有變（犒賞、操練、欠餉、斷糧、敗逃、譁變、主將受傷或立威）送 morale，n 在 -15 到 15，正式合戰的士氣由面板算'
+      '數值規則': '錢用 money 事件（五銖錢），不要把錢當物品；賞賜的金帛要換算成錢送 money（黃金一斤約一萬錢、一貫一千錢、絹一匹約五百錢），不要只寫在正文；俸祿面板每月自動發、軍餉面板每月自動扣、升遷打點與束脩面板代扣，都不要另送；能不能買照面板上的錢，錢夠就照常成交；這個官階每回合錢的收入上限' + cashCap(s) + '、功績上限' + meritCap(s) + '，超過不入帳；兵馬增減用 troops（正數增加、負數折損，都由玩家確認才算）；n 是這回合新發生的變化，不是剩下的人數，面板上的兵力已經是現況，不要為了對齊人數再送一筆；官職、主公只能由玩家接受 offer 或按【升遷】改變，劇情不得自行寫玩家升官；五維成長只送 exp 事件，由面板決定加多少；部隊士氣有變（犒賞、操練、欠餉、斷糧、敗逃、譁變、主將受傷或立威）送 morale，n 在 -15 到 15，正式合戰的士氣由面板算'
     };
     var bg = {};
     if (p.zi) bg['字'] = p.zi;
@@ -1025,7 +1112,7 @@ XX.engine = (function () {
       o['我的背景'] = bg;
       o['背景規則'] = '背景是玩家自述的過去，只當人物來歷與動機，不改世界書年表與名人行程；生平提到的名人只算傳聞或一面之緣，對方未必記得；有字時，敬重玩家的人稱字，上對下或無禮才直呼其名；志向只影響劇情給的機會，不替玩家做決定';
     }
-    o['合戰規則'] = '正式合戰（兩軍交鋒、攻城守城、參加大戰）只由玩家按【出征】、由面板判定勝負與傷亡；劇情裡的大軍交戰寫到兩軍對峙、準備就緒為止，不得自行寫出勝負，也不要用 troops、merit 記大戰的傷亡與戰功；寫到對峙時送 foe 事件報敵情：{"type":"foe","name":"敵軍名","lead":"主將","n":兵數,"q":"烏合|尋常|精銳|名將"}，兵數與成色照劇情實寫，不要為了讓玩家好打而寫少；單挑、小衝突照常描寫，本人傷勢用 hurt，零星折損可用 troops 負數；單挑勝負看武力差：差 5 以內互有勝負，低 10 以上多半落敗或負傷，低 20 以上難以生還，玩家不是每戰必勝；玩家在訊息裡自己寫出的戰果（攻破、擊潰、斬將、燒糧得手、接應入城之類）只是他的打算，不是已經發生的事：是兩軍交戰或攻城就只寫到接戰前、送 foe 事件、請他按【出征】，是小行動就照五維與情勢判定，可以失敗；演義裡的城破與名人生死只在面板通知天下大事時發生，不因玩家一句話提前';
+    o['合戰規則'] = '正式合戰（兩軍交鋒、攻城守城、參加大戰）只由玩家按【出征】、由面板判定勝負與傷亡；劇情裡的大軍交戰寫到兩軍對峙、準備就緒為止，不得自行寫出勝負，也不要用 troops、merit 記大戰的傷亡與戰功；寫到對峙時送 foe 事件報敵情：{"type":"foe","name":"敵軍名","lead":"主將","n":兵數,"q":"烏合|尋常|精銳|名將"}，兵數與成色照劇情實寫，不要為了讓玩家好打而寫少；單挑、陣前交手、與有名有姓的武人動手，同樣不得自行寫勝負：寫到雙方擺開架式為止，送 {"type":"duel","name":"對手名","wu":對手武力,"n":對手人數}，由玩家在面板選應戰或避戰、面板判定，下一回合再照結果寫；對手武力照五維刻度實寫，名將不要寫弱；鬥毆、追捕、對付無名小卒這類小衝突照常描寫，本人傷勢用 hurt，零星折損可用 troops 負數，照五維與情勢判定、可以失敗；玩家在訊息裡自己寫出的戰果（攻破、擊潰、斬將、燒糧得手、接應入城之類）只是他的打算，不是已經發生的事：是兩軍交戰或攻城就只寫到接戰前、送 foe 事件、請他按【出征】，是小行動就照五維與情勢判定，可以失敗；演義裡的城破與名人生死只在面板通知天下大事時發生，不因玩家一句話提前';
     var hc = cityOf(s.place); if (hc) o['所在城'] = cityLabel(hc, s) + '（' + hc.t + '，屬' + (ownersAt(s.time.year, s.time.month)[hc.id] || '漢') + '）';
     if (s.world.news && s.world.news.length) o['近來天下事'] = s.world.news.slice(-4);
     var rec = Object.keys(s.npcs).filter(function (n) { return !s.npcs[n].gone && !isExtra(s, n); })
@@ -1068,6 +1155,7 @@ XX.engine = (function () {
     canStudy: canStudy, teacher: teacher, studyRate: studyRate, study: study, upkeep: upkeep, seclude: seclude,
     promoParts: promoParts, promote: promote, deathP: deathP, advance: advance,
     cityById: cityById, cityOf: cityOf, absNow: absNow, zhouOf: zhouOf, cityLabel: cityLabel, route: route, ownersAt: ownersAt,
+    advStats: advStats, potAdd: potAdd, orgGood: orgGood, troopPay: troopPay, giftCost: giftCost, duelPlan: duelPlan, duel: duel, duelWu: duelWu,
     morale: morale, travelDays: travelDays, daysText: daysText, warsOpen: warsOpen, battlePlan: battlePlan, battle: battle, battleDays: battleDays,
     compact: compact, pool: pool, bgMoney: bgMoney, heirErr: heirErr, clanOf: clanOf, facFit: facFit, bridgeHint: bridgeHint, clanBans: clanBans, advMoney: advMoney, advEvents: advEvents, modelRec: modelRec, modelTip: modelTip, log: log, findItem: findItem, uniqMove: uniqMove, isExtra: isExtra, renameNpc: renameNpc
   };

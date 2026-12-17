@@ -45,9 +45,9 @@ XX.ADV = (function () {
   ];
   return {
     F: F, COSTS: COSTS, BASE: 10, GAIN_MAX: 4,
-    STAT_BASE: 45, STAT_STEP: 5, STAT_MAX_PT: 4,   /* 五維基本 45，每點 +5，每項最多 4 點 */
-    POT_ADD: 20,                                    /* 天賦上限＝開局數值＋20 */
-    TRAIT_PICK: 2,                                  /* 指定特技 2 點；不指定就隨機 */
+    STAT_BASE: 42, STAT_STEP: 5, STAT_MAX_PT: 4,   /* 五維基本 42＋出身加成，每點 +5，每項最多 4 點 */
+    POT_ADD: 20,                                    /* 天賦上限＝開局數值＋出身決定的幅度（本業 25、沾邊 20、其他 15） */
+    TRAIT_PICK: 1,                                  /* 指定特技 1 點；不指定就隨機 */
     MONEY_PT: 10000, MONEY_MAX: 3,                  /* 起始錢：每點一萬錢 */
     MENTOR_STAT: 1                                  /* 有師父：研習時 ×1.5（面板計算） */
   };

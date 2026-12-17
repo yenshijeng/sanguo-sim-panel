@@ -43,12 +43,25 @@ XX.engine = (function () {
   function rankName(i) { return (XX.RANKS[i] || XX.RANKS[0]).name; }
   function rankLabel(s) { return s.office || rankName(s.rank); }
   function postTier(post) {
-    post = String(post || '');
-    for (var i = 0; i < XX.POSTS.length; i++) if (XX.POSTS[i][1].test(post)) return XX.POSTS[i][0];
-    return -1;
+    post = String(post || '').replace(/（.*?）|\(.*?\)/g, '');
+    var best = -1, end = -1;
+    XX.POSTS.forEach(function (p) {
+      var g = new RegExp(p[1].source, 'g'), m;
+      while ((m = g.exec(post))) {
+        var e = m.index + m[0].length;
+        if (e > end || (e === end && p[0] > best)) { best = p[0]; end = e; }
+        if (!m[0].length) g.lastIndex++;
+      }
+    });
+    if (best < 0) return -1;
+    /* 上司官名後面掛著「府屬官、帳下親兵」這類：比上司低兩階；部將、副手低一階 */
+    var rest = post.slice(end);
+    if (/部將|別將|副/.test(rest)) return Math.max(1, best - 1);
+    if (/屬|僚|吏|賓客|親兵|親衛|侍從|佐|幕|帳下|麾下/.test(rest)) return Math.max(1, best - 2);
+    return best;
   }
   function isMil(s) {
-    if (s.office) return XX.MIL.test(s.office);
+    if (s.office) return !XX.CIVX.test(s.office) && XX.MIL.test(s.office);
     var st = s.player.stats;
     return Math.max(st['武力'], st['統率']) > Math.max(st['政治'], st['智力']);
   }
@@ -90,7 +103,7 @@ XX.engine = (function () {
   function fixDemote(s) {
     if (s.fixDemote || !s.log || !s.player) return;
     s.fixDemote = 1;
-    var idx = function (nm) { for (var i = 0; i < XX.RANKS.length; i++) if (XX.RANKS[i].name === nm) return i; return -1; };
+    var idx = function (nm) { for (var i = 0; i < XX.RANKS.length; i++) if (XX.RANKS[i].name === nm || XX.RANK_OLD[i] === nm) return i; return -1; };
     var cur = -1, off = '', lord = '', hit = false, me = s.player.name;
     s.log.forEach(function (x) {
       var t = String(x && x.s || ''), m;
@@ -356,7 +369,7 @@ XX.engine = (function () {
     for (var k = before; k < t.year * 12 + t.month; k++) { var mo = typeof s.morale === 'number' ? s.morale : 60; s.morale = mo > 60 ? Math.max(60, mo - 3) : Math.min(60, mo + 3); }
     for (var y = y0; y < t.year && !s.dead; y++) ageYear(s);
     var mos = t.year * 12 + t.month - before, sal = (XX.SALARY || [])[s.rank] || 0;
-    if (mos > 0 && sal && s.office && !s.dead) { s.money += sal * mos; log(s, '俸祿+' + sal * mos + '錢（' + s.office + '，' + mos + '個月）。'); }
+    if (mos > 0 && sal && s.office && !s.dead && !s.noSal && !XX.NOSAL.test(s.office)) { s.money += sal * mos; log(s, '俸祿+' + sal * mos + '錢（' + s.office + '，' + mos + '個月）。'); }
     return fired;
   }
   function parseTime(str) {
@@ -670,7 +683,7 @@ XX.engine = (function () {
   function offerTier(s, e) {
     var t = postTier(e.post);
     if (t < 0 && e.kind === '舉孝廉') t = 2;
-    if (t < 0) t = Math.min(s.rank + 1, XX.RANKS.length - 1);
+    if (t < 0) t = Math.max(s.rank, 1);   /* 認不出的官名：不白升，照現在的階（布衣算第 1 階） */
     return t;
   }
   function resolvePending(s, idx, accept) {
@@ -786,7 +799,7 @@ XX.engine = (function () {
       s.money -= pay; cost += pay; if (pay < Math.round(u)) short++;
       if (isStat) addStatProg(s, focus, studyRate(s, focus) * 0.6 * (short ? 0.5 : 1));
       else if (art) addArtProg(s, art, 0.6);
-      fired = fired.concat(advance(s, 'month', 1));
+      s.noSal = 1; fired = fired.concat(advance(s, 'month', 1)); delete s.noSal;   /* 隱居不視事，不領俸 */
       if ((m + 1) % (traitFx(s).heal ? 2 : 3) === 0) healSteps(s, 1);
       done++;
     }
@@ -819,7 +832,10 @@ XX.engine = (function () {
     if (s.dead) return { ok: false, rate: pp.rate, target: tname, fired: fired };
     if (ok) {
       s.merit -= need; s.rank = pp.target; s.fails = 0;
-      s.office = (pp.mil ? XX.RANK_MIL : XX.RANK_CIV)[pp.target] || tname.replace(/級$/, '');
+      /* 試守中的官職：升到它本來的階就真除（去掉「試守」），還沒到就繼續試守；其他情況給通稱 */
+      var tm = /^(.+)（試守）$/.exec(s.office || ''), tt = tm ? postTier(tm[1]) : -1;
+      if (tm && tt >= pp.target) s.office = tt === pp.target ? tm[1] : s.office;
+      else s.office = (pp.mil ? XX.RANK_MIL : XX.RANK_CIV)[pp.target] || tname;
       log(s, '升遷成功，晉為' + tname + '（' + s.office + '）！');
     } else {
       s.merit = Math.max(0, s.merit - Math.round(need * 0.2)); s.fails++;

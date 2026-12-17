@@ -240,6 +240,29 @@ t('一次性補救：舊版招攬降級與主公變成自己，會依紀事恢�
   s.rank = 4; E.migrate(s); assert.strictEqual(s.rank, 4, '只跑一次');
   var n = fresh(); assert.ok(n.fixDemote && n.rank === 0, '新局不受影響');
 });
+t('官職對階：看官名的尾巴，屬官不照上司算；文武判斷', function () {
+  var T = { '大將軍掾': 2, '將軍府長史': 4, '車騎將軍長史': 4, '太守府主簿': 2, '刺史別駕': 4, '中郎將府屬官': 3, '司隸校尉': 6, '討虜將軍': 6,
+    '前將軍': 7, '大將軍': 8, '丞相': 8, '太尉': 8, '廷尉': 7, '安喜縣尉': 2, '洛陽北部尉': 2, '騎都尉': 4, '別部司馬': 3, '軍候': 2, '屯長': 1,
+    '曲長': 2, '什長': 1, '渠帥': 3, '小帥': 1, '尚書令': 6, '洛陽令': 3, '郡府軍候': 2, '尚書府令史': 2, '軍師中郎將': 5, '帳下親兵': -1 };
+  Object.keys(T).forEach(function (k) { assert.strictEqual(E.postTier(k), T[k], k); });
+  XX.RANK_MIL.forEach(function (n, i) { if (i) assert.strictEqual(E.postTier(n), i, n); });
+  XX.RANK_CIV.forEach(function (n, i) { if (i) assert.strictEqual(E.postTier(n), i, n); });
+  var s = fresh(); s.office = '將軍府長史'; assert.ok(!E.isMil(s)); s.office = '軍司馬'; assert.ok(E.isMil(s));
+});
+t('認不出的官名不白升；試守升到本階就真除；隱居與黃巾頭銜不領俸', function () {
+  var s = fresh(); s.rank = 3; s.office = '縣令';
+  E.apply(s, [{ type: 'offer', kind: '招攬', from: '某甲', post: '帳下親隨' }]); E.resolvePending(s, 0, true);
+  assert.strictEqual(s.rank, 3, '不白升');
+  s = fresh(); s.rank = 1; s.office = '亭長';
+  E.apply(s, [{ type: 'offer', kind: '授官', from: '朝廷', post: '騎都尉' }]); E.resolvePending(s, 0, true);
+  assert.strictEqual(s.rank, 2); assert.strictEqual(s.office, '騎都尉（試守）');
+  var up = function () { s.merit = 9999; for (var i = 0; i < 400; i++) { var r0 = s.rank; s.merit = 9999; E.promote(s, 'mil'); if (s.rank > r0) return; } };
+  up(); assert.strictEqual(s.rank, 3); assert.strictEqual(s.office, '騎都尉（試守）');
+  up(); assert.strictEqual(s.rank, 4); assert.strictEqual(s.office, '騎都尉', '真除');
+  up(); assert.strictEqual(s.office, '中郎將');
+  s = fresh(); s.rank = 3; s.office = '渠帥'; var m0 = s.money; E.advance(s, 'month', 2); assert.strictEqual(s.money, m0, '黃巾不領俸');
+  s = fresh(); s.rank = 3; s.office = '縣令'; s.money = 0; E.seclude(s, 2); assert.strictEqual(s.money, 0, '隱居不領俸');
+});
 t('出征：大戰不在時間窗內就不能參加', function () {
   var s = fresh(); s.troops = 300;
   assert.ok(!E.warsOpen(s).some(function (w) { return w.id === 't200d'; }));

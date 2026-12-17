@@ -89,14 +89,16 @@ el.setAttribute('class',nx||x[1])})})}
 /* 時空列的日期以面板為準：最新一則回覆的事件套用完後，AI 寫的年月日和面板不同，就把原本那行藏起來、換上面板的日期（時辰照 AI 寫的）。
    原本那行留在原位（只是藏起來），換上的那行標成補回的，回覆指紋不變。第一次比對時記下 AI 寫錯的日期，下回合提醒 AI */
 function lastAi(any){var w=welc(),all=w.all,i=all.length-1;if(any)while(i>=0&&isUser(all[i]))i--;var m=all[i];return m&&!isUser(m)&&!before(m,w.el)?m:null}
-function pTime(){var t=armed&&armed.obj&&armed.obj['時間'],x=String(t||'').match(/^(.+?年)(.+?)・(.+?時)/);return x?{y:x[1],md:x[2],shi:x[3]}:null}
+function pTime(t){t=t||(armed&&armed.obj&&armed.obj['時間']);var x=String(t||'').match(/^(.+?年)(.+?)・(.+?時)/);return x?{y:x[1],md:x[2],shi:x[3]}:null}
+/* 發送時附給 AI 的面板時間：AI 照抄這個時間也算對（事件裡的 time 會再把面板往後推） */
+var SENTT='sz.sentT';function sentDate(){var v="";try{v=localStorage.getItem(SENTT)||""}catch(e){}var P=v?pTime(v):null;return P?P.y+P.md:''}
 function fixDate(){if(waiting||Object.keys(wait).length)return;var m=lastAi(),P=pTime();if(!m||!P)return;
 var ec=evNode(m);if(ec&&!seen[evKey(ec,m)])return;/* 這則的事件還沒交給面板套用：面板時間還是舊的，先不比 */
 var st=[].slice.call(m.querySelectorAll('.hc-st')).filter(function(e){return !e.hasAttribute('data-szfix')})[0];if(!st)return;
 var raw=st.getAttribute('data-szorig')||st.textContent||'',k=raw.search(/[｜|]/),seg=k<0?raw:raw.slice(0,k),rest=k<0?'':raw.slice(k),pa=seg.split('・');
-if(pa.length<2||!/年$/.test(pa[0].trim()))return;var ai=(pa[0].trim()+pa[1].trim()),pd=P.y+P.md;
+if(pa.length<2||!/年$/.test(pa[0].trim()))return;var ai=(pa[0].trim()+pa[1].trim()),pd=P.y+P.md,sd=sentDate();
 var cl=st.previousElementSibling&&st.previousElementSibling.getAttribute('data-szst')==='1'?st.previousElementSibling:null;
-if(ai===pd){if(cl)cl.remove();if(st.hasAttribute('data-szhide')){st.removeAttribute('data-szhide');st.style.display=''}return}
+if(ai===pd||(sd&&ai===sd)){if(cl)cl.remove();if(st.hasAttribute('data-szhide')){st.removeAttribute('data-szhide');st.style.display=''}return}
 if(!st.hasAttribute('data-szorig')){st.setAttribute('data-szorig',raw);st.setAttribute('data-sznote','上回合開頭的時空列寫成「'+pa[0].trim()+pa[1].trim()+'」，但面板時間是「'+pd+'」；日期只照面板，劇情裡過了多久要用 time 事件回報，不要自己跳日期')}
 var nt=P.y+'・'+P.md+'・'+((pa[2]||'').trim()||P.shi)+rest;
 if(!cl){cl=document.createElement(st.tagName.toLowerCase());cl.className=st.className;cl.setAttribute('data-szfix','1');cl.setAttribute('data-szst','1');st.parentNode.insertBefore(cl,st)}
@@ -204,7 +206,7 @@ var CLAIM=/攻破|攻下|攻陷|拿下|奪下|擊潰|擊破|大破|大敗|全殲
 var bsHook=function(t){try{
 if(gone||typeof t!=='string'||!t.trim()||t.indexOf(OPN)>=0||!armed)return t;
 var L=loreAdd(armed,t),ob=L.obj;if(!/^\s*【/.test(t)&&CLAIM.test(t)){ob=JSON.parse(JSON.stringify(ob));ob['本回合提醒']='玩家這則訊息裡寫的戰果只是他的打算，不算已經發生。兩軍交戰、攻城：只寫到接戰前，送 foe 事件報敵情，結尾請他按【出征】，這回合不寫勝負、城破、敵將死傷，也不送 merit、fame。小行動：照五維與情勢判定，可以不成。'}
-var nn=[];try{nn=aiNotes()}catch(e){}if(nn.length){ob=JSON.parse(JSON.stringify(ob));ob['上回合更正']=(ob['上回合更正']?ob['上回合更正']+'；':'')+nn.join('；')}
+var nn=[];try{nn=aiNotes()}catch(e){}try{ls(SENTT,String(ob['時間']||''))}catch(e){}if(nn.length){ob=JSON.parse(JSON.stringify(ob));ob['上回合更正']=(ob['上回合更正']?ob['上回合更正']+'；':'')+nn.join('；')}
 var out=t+'\n\n'+OPN+JSON.stringify(ob)+CLS+armed.tail;send({t:'consumed',lore:L.keys});wOn();return out}catch(e){return t}};
 if(typeof luna.beforeSend==='function'){luna.beforeSend(bsHook);
 /* 從修仙卡（或萬界）換過來時，舊載入器 dispose 會呼叫 beforeSend(null) 把掛鉤清掉：稍後重掛一次（已附狀態的訊息會跳過，重複掛也不會附兩次） */

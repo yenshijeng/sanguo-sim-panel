@@ -81,7 +81,7 @@ all.forEach(function(m){if(isUser(m)){var t=userText(m);if(t)list.push(uFp(m))}e
 if(!list.length)return;var sig=cvId+'|'+list.join(',');if(sig!==tlSig){tlSig=sig;tlN=0;return}if(++tlN<3||sig===tlSent)return;tlSent=sig;send({t:'tl',conv:cvId,list:list})}
 function loreAdd(A,t){var keys=(A.lk||[]).slice(),pool=A.pool||[];if(!pool.length)return{obj:A.obj,keys:keys};var x=String(t||'').replace(/[​\s]/g,''),hit=pool.filter(function(e){return (e.a||[]).some(function(k){return k&&k.length>=2&&x.indexOf(k)>=0})}).slice(0,A.mx||6);if(!hit.length)return{obj:A.obj,keys:keys};
 var o=JSON.parse(JSON.stringify(A.obj));hit.forEach(function(e){if(!Array.isArray(o[e.c]))o[e.c]=[];o[e.c].push(e.l);keys.push(e.k)});return{obj:o,keys:keys}}
-function blkTxt(el){var c=el.cloneNode(true);[].forEach.call(c.querySelectorAll('br'),function(b){b.replaceWith('\n')});return (c.textContent||'').replace(/\n{3,}/g,'\n\n').trim()}
+function blkTxt(el){var c=el.cloneNode(true);[].forEach.call(c.querySelectorAll('.sz-ev,pre'+(el.tagName==='HC-BTN'?'':',hc-btn')),function(b){b.remove()});[].forEach.call(c.querySelectorAll('br'),function(b){b.replaceWith('\n')});return (c.textContent||'').replace(/<\/p>|<p class="?[\w -]*"?>?/g,'\n').replace(/\n{3,}/g,'\n\n').trim()}
 function isDlg(t){var m0=t.match(/^[「『][^」』]*[」』]/);return (!!m0&&m0[0].length===t.length)||/^[^\s：:「」]{1,10}[：:]\s*[「『]/.test(t)||/^[【〔［\[〖]\s*[^】〕］\]〗\s]{1,12}\s*[】〕］\]〗]\s*[「『]/.test(t)}
 function parseMsg(item){var rt=item.querySelector('.message-bubble')||item,out=[];
 var els=rt.querySelectorAll('p,hc-btn,hc-collapse,.hc-hr,li');

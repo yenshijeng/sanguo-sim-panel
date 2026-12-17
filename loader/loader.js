@@ -88,7 +88,7 @@ var n=document.createElement(el.tagName==='SPAN'?'span':el.tagName.toLowerCase()
 el.setAttribute('class',nx||x[1])})})}
 /* 時空列的日期以面板為準：最新一則回覆的事件套用完後，AI 寫的年月日和面板不同，就把原本那行藏起來、換上面板的日期（時辰照 AI 寫的）。
    原本那行留在原位（只是藏起來），換上的那行標成補回的，回覆指紋不變。第一次比對時記下 AI 寫錯的日期，下回合提醒 AI */
-function lastAi(){var w=welc(),all=w.all,m=all[all.length-1];return m&&!isUser(m)&&!before(m,w.el)?m:null}
+function lastAi(any){var w=welc(),all=w.all,i=all.length-1;if(any)while(i>=0&&isUser(all[i]))i--;var m=all[i];return m&&!isUser(m)&&!before(m,w.el)?m:null}
 function pTime(){var t=armed&&armed.obj&&armed.obj['時間'],x=String(t||'').match(/^(.+?年)(.+?)・(.+?時)/);return x?{y:x[1],md:x[2],shi:x[3]}:null}
 function fixDate(){if(waiting||Object.keys(wait).length)return;var m=lastAi(),P=pTime();if(!m||!P)return;
 var ec=evNode(m);if(ec&&!seen[evKey(ec,m)])return;/* 這則的事件還沒交給面板套用：面板時間還是舊的，先不比 */
@@ -102,7 +102,8 @@ var nt=P.y+'・'+P.md+'・'+((pa[2]||'').trim()||P.shi)+rest;
 if(!cl){cl=document.createElement(st.tagName.toLowerCase());cl.className=st.className;cl.setAttribute('data-szfix','1');cl.setAttribute('data-szst','1');st.parentNode.insertBefore(cl,st)}
 if(cl.textContent!==nt)cl.textContent=nt;if(!st.hasAttribute('data-szhide')){st.setAttribute('data-szhide','1');st.style.display='none'}}
 /* 給 AI 的格式與日期提醒：只看最新一則回覆，發送時附在「上回合更正」 */
-function aiNotes(){var m=lastAi(),n=[];if(!m)return n;var bad=[].slice.call(m.querySelectorAll('[data-szfix]')).filter(function(e){return !e.hasAttribute('data-szst')}).length;
+/* 發送當下平台可能已先把玩家這則訊息放上畫面：往前找最近一則 AI 回覆 */
+function aiNotes(){var m=lastAi(1),n=[];if(!m)return n;var bad=[].slice.call(m.querySelectorAll('[data-szfix]')).filter(function(e){return !e.hasAttribute('data-szst')}).length;
 if(bad)n.push('上回合有'+bad+'段的 class 少了結尾引號（寫成 <p class="hc-p>），那幾段玩家會整段看不到；每個標籤的引號都要成對，寫成 <p class="hc-p">…</p>');
 var st=m.querySelector('[data-sznote]');if(st)n.push(st.getAttribute('data-sznote'));return n}
 function scan(){if(!ready||mpage()||!atEnd())return;try{fixAttr()}catch(e){}try{fixDate()}catch(e){}try{fixRaw()}catch(e){}try{storyScan()}catch(e){}

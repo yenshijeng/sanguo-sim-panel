@@ -62,7 +62,15 @@ function atEnd(){var a=allMsgs(),m=a[a.length-1];if(!m)return true;var e=m.paren
 d=document.scrollingElement||document.documentElement;if(d&&d.scrollHeight>d.clientHeight+20)return d.scrollHeight-d.scrollTop-d.clientHeight<Math.max(1200,d.clientHeight*2);return true}
 /* 可以收事件的 AI 回覆：倒數第二則玩家訊息之後的（最新一回合，加上前一回合以免玩家很快送出下一句而漏收） */
 function evFrom(all){var n=0;for(var j=all.length-1;j>=0;j--){if(isUser(all[j])&&++n===2)return j}return -1}
-function scan(){if(!ready||mpage()||!atEnd())return;
+/* AI 把 HTML 寫壞（例如 class 少一個引號）時，事件區塊會變成一段普通文字、面板讀不到。
+   這裡把正文裡的事件 JSON 找出來，包回隱藏的 .sz-ev，後面照常收 */
+function jsonEnd(t,i){var d=0,q=false,e=false;for(var k=i;k<t.length;k++){var c=t.charAt(k);if(q){if(e)e=false;else if(c==='\\')e=true;else if(c==='"')q=false}else if(c==='"')q=true;else if(c==='{')d++;else if(c==='}'){if(--d===0)return k+1}}return -1}
+function fixRaw(){var ms=[].slice.call(document.querySelectorAll('.message-item,[data-lt="message"]')).slice(-6);ms.forEach(function(m){if(root.contains(m)||isUser(m)||evNode(m))return;
+var w=document.createTreeWalker(m,NodeFilter.SHOW_TEXT,null),n,hit=null;while((n=w.nextNode())){var v=n.nodeValue||'';if(RX.test(v)&&v.indexOf(OPN)<0&&!(n.parentNode.closest&&n.parentNode.closest('pre,.sz-ev,textarea'))){hit=n;break}}
+if(!hit)return;var t=hit.nodeValue,p=t.search(RX),a=t.lastIndexOf('{',p),z=a<0?-1:jsonEnd(t,a);if(z<0)return;var js=t.slice(a,z);try{JSON.parse(js)}catch(e){return}
+var sp=document.createElement('span');sp.className='sz-ev';sp.style.display='none';sp.textContent=js;var par=hit.parentNode,aft=t.slice(z).replace(/^\s*```\s*/,''),bef=t.slice(0,a).replace(/```(szs|json)?\s*$/,'');
+par.insertBefore(document.createTextNode(bef),hit);par.insertBefore(sp,hit);hit.nodeValue=aft})}
+function scan(){if(!ready||mpage()||!atEnd())return;try{fixRaw()}catch(e){}
 var nodes=[].slice.call(document.querySelectorAll('pre code,.sz-ev')).filter(function(c){return !root.contains(c)});
 var w=welc(),W=w.el,F=evFrom(w.all);
 nodes.forEach(function(c){var t=c.textContent||'';if(t.indexOf(OPN)>=0)return;if(!RX.test(t)&&!((' '+(c.className||'')+' ').indexOf(' language-szs ')>=0&&/"type"\s*:/.test(t)))return;

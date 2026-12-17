@@ -831,7 +831,7 @@ XX.engine = (function () {
       before = XX.ART_LV[art.lv]; gain = addArtProg(s, art, months); after = XX.ART_LV[art.lv];
     }
     var fired = advance(s, 'month', months);
-    healSteps(s, Math.floor(months / 3) * (traitFx(s).heal || 1));
+    /* 傷勢由 advance 的自然好轉處理，這裡不再另外算 */
     log(s, '研習' + target + months + '個月' + (t ? '（' + t + '指點）' : fee ? '（延請先生，束脩' + fee + '錢）' : '') + '：' + before + '→' + after + '。');
     return { target: target, months: months, before: before, after: after, gain: gain, teacher: t, fee: fee, fired: fired, art: !!art };
   }

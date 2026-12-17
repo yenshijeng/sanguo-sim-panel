@@ -313,6 +313,7 @@ t('傷勢會自然好轉；瀕死可以隱居養傷但專心項目沒進度', fu
   var r = E.seclude(s, 2, '政治'); assert.strictEqual(s.hurt, '重傷'); assert.strictEqual(r.after, z0, '瀕死期間沒有進度');
   s = fresh(); s.hurt = '重傷'; s.money = 99999; E.seclude(s, 4, ''); assert.strictEqual(s.hurt, '無', '靜養四個月：重傷→輕傷→無，不和自然好轉重複算');
   assert.ok(/傷勢規則/.test(JSON.stringify(E.compact(fresh()))));
+  s = fresh(); s.hurt = '重傷'; s.money = 99999; E.study(s, '政治', 3); assert.strictEqual(s.hurt, '輕傷', '研習三個月只好一級，不重複算');
 });
 t('特技有面板效果：仁德兵馬上限、鬼謀奇襲、理財俸祿、練兵士氣', function () {
   var s = fresh(), c0 = E.troopCap(s); s.player.trait = '仁德'; assert.strictEqual(E.troopCap(s), Math.round(c0 * 1.2));

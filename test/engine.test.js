@@ -212,6 +212,17 @@ t('來自玩家自己的 offer 會被略過，主公不會變成自己', functio
   E.apply(s, [{ type: 'offer', from: me, kind: '授官', post: '中郎將' }]);
   assert.strictEqual(s.pending.length, n0); assert.notStrictEqual(s.lord, me);
 });
+t('平衡：名望一回合最多 +10；招攬跳兩階以上只升一階（試守）；foe 事件記下敵情、出征後用掉', function () {
+  var s = fresh(); var f0 = s.fame;
+  E.apply(s, [{ type: 'fame', n: 10 }, { type: 'fame', n: 10 }, { type: 'fame', n: 5 }]); assert.strictEqual(s.fame, f0 + 10);
+  s.rank = 0; s.office = '';
+  E.apply(s, [{ type: 'offer', from: '某太守', kind: '授官', post: '將軍' }]);
+  E.resolvePending(s, s.pending.length - 1, true);
+  assert.strictEqual(s.rank, 1); assert.ok(/試守/.test(s.office), s.office);
+  E.apply(s, [{ type: 'foe', name: '黑山賊', lead: '張燕部將', n: 800, q: '精銳' }]);
+  assert.ok(s.foe && s.foe.n === 800 && s.foe.q === 2);
+  s.troops = 300; E.battle(s, { foe: { name: '黑山賊', n: 800, tong: 68, wu: 66 } }); assert.ok(!s.foe);
+});
 t('出征：大戰不在時間窗內就不能參加', function () {
   var s = fresh(); s.troops = 300;
   assert.ok(!E.warsOpen(s).some(function (w) { return w.id === 't200d'; }));

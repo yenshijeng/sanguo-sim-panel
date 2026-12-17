@@ -461,7 +461,7 @@ XX.engine = (function () {
     if (events && events.length) s.tn = (s.tn || 0) + 1;
     var notes = [], skipped = 0;
     var spend = 0, gain = 0, broke = false, capT = cashCap(s), left = capT, asked = 0;
-    var mcap = meritCap(s), mleft = mcap, masked = 0, expN = 0;
+    var mcap = meritCap(s), mleft = mcap, masked = 0, expN = 0, fleft = 10;
     (events || []).forEach(function (e) { if (e && e.type === 'money') { var v = Math.round(+e.n || 0); if (v < 0) spend -= v; else gain += v; } });
     gain = Math.min(gain, capT);
     if (spend && s.money + gain < spend) {
@@ -571,12 +571,19 @@ XX.engine = (function () {
           var r2 = npc(s, e.name); if (!r2 || !XX.REL[e.rel]) break;
           if (r2.rel !== e.rel) { r2.rel = e.rel; notes.push(e.name + '：' + e.rel); log(s, '與' + e.name + '的關係變為「' + e.rel + '」。'); }
           break;
+        case 'foe':
+          /* 劇情寫到兩軍對峙時 AI 送來的敵情；【出征】照這份敵情開打，玩家不能自己改小 */
+          var fq = { '烏合': 0, '烏合之眾': 0, '普通': 1, '尋常': 1, '尋常敵軍': 1, '精銳': 2, '精兵': 2, '名將': 3, '名將之師': 3 }[String(e.q || '').trim()];
+          var fn = Math.round(+e.n || 0);
+          if (fn > 0) { s.foe = { name: String(e.name || '敵軍').slice(0, 16), lead: String(e.lead || '').slice(0, 16), n: fn, q: fq == null ? 1 : fq, at: absNow(s) }; log(s, '敵情：' + s.foe.name + '約' + fn + '人' + (s.foe.lead ? '（' + s.foe.lead + '）' : '') + '。'); }
+          break;
         case 'morale':
           var mv = Math.round(clamp(+e.n || 0, -15, 15));
           if (mv && s.troops > 0) { s.morale = clamp(morale(s) + mv, 10, 100); notes.push('士氣' + (mv > 0 ? '+' : '') + mv); log(s, '士氣' + (mv > 0 ? '+' : '') + mv + (e.why ? '（' + e.why + '）' : '') + '，現在' + s.morale + '。'); }
           break;
         case 'fame':
-          var fv = Math.round(clamp(e.n, -20, 20)); s.fame = Math.max(0, s.fame + fv);
+          /* 名望一回合最多 +10（AI 常一回合送好幾筆） */
+          var fv = Math.round(clamp(e.n, -20, 20)); if (fv > 0) { fv = Math.min(fv, fleft); fleft -= fv; } s.fame = Math.max(0, s.fame + fv);
           if (fv) { notes.push('名望' + (fv > 0 ? '+' : '') + fv); log(s, '名望' + (fv > 0 ? '+' : '') + fv + (e.why ? '（' + e.why + '）' : '')); }
           break;
         case 'virtue':
@@ -665,9 +672,10 @@ XX.engine = (function () {
         addFix(s, '玩家婉拒了' + who + '的' + e.kind + (e.post ? '（' + e.post + '）' : '') + '，請寫出對方的反應');
         return '【婉拒】我婉拒了' + who + '的' + e.kind + (e.post ? '，不就任' + e.post : '') + '。';
       }
-      var t = offerTier(s, e), low = !!e.post && t < s.rank, keep = s.office;
+      var t = offerTier(s, e), low = !!e.post && t < s.rank, keep = s.office, jump = !!e.post && t > s.rank + 1;
       /* 新職比現在低：官階與官職不變，以原職兼領（接受招攬不該被降級） */
-      if (e.post && !low) { s.office = e.post; s.rank = t; }
+      /* 一次高出兩階以上：只升一階，以「試守」任用（漢制先試守一年再真除），之後照常按【升遷】 */
+      if (e.post && !low) { s.office = jump ? e.post + '（試守）' : e.post; s.rank = jump ? s.rank + 1 : t; }
       if ((e.kind === '招攬' || e.kind === '投效') && e.from) {
         if (e.from !== s.player.name) s.lord = e.from; var q = npc(s, e.from); if (q && q.rel !== '結義' && q.rel !== '夫妻') q.rel = '主從';
       } else if (!s.lord && e.from) s.lord = e.from;
@@ -676,8 +684,8 @@ XX.engine = (function () {
         log(s, '接受' + who + '的' + e.kind + '，以' + (keep || rankName(s.rank)) + '兼領' + e.post + '，官階不變（' + rankName(s.rank) + '）。');
         return '【應命】我接受了' + who + '的' + e.kind + '，以原來的' + (keep || rankName(s.rank)) + '之職兼領' + e.post + '，官階不變。';
       }
-      log(s, '接受' + who + '的' + e.kind + (e.post ? '，出任' + e.post + '（' + rankName(s.rank) + '）' : '') + '。');
-      return '【應命】我接受了' + who + '的' + e.kind + (e.post ? '，就任' + e.post : '') + '。';
+      log(s, '接受' + who + '的' + e.kind + (e.post ? '，出任' + s.office + '（' + rankName(s.rank) + '）' : '') + '。');
+      return '【應命】我接受了' + who + '的' + e.kind + (e.post ? '，就任' + s.office + (jump ? '；資歷還不夠真除，官階先照' + rankName(s.rank) + '算' : '') : '') + '。';
     }
     if (!accept) { log(s, '沒有收下' + (e.name || '') + '。'); return ''; }
     if (p.kind === 'item') addItem(s, e); else addArt(s, e);
@@ -924,6 +932,7 @@ XX.engine = (function () {
       if (lv >= 4) { died = true; die(s, '戰死於' + (opt.where || s.place || '沙場')); }
       else { s.hurt = HURT[lv]; hurt = HURT[lv]; }
     }
+    if (!pl.war) delete s.foe;   /* 劇情給的敵情打完就用掉 */
     var where = opt.where || s.place || '';
     var wname = pl.war ? XX.TIMELINE.filter(function (e) { return e.id === pl.war.id; })[0].name : '';
     /* 大局結果和演義相同（我方是演義勝方且贏、或是演義敗方且輸）就照常觸發年表事件；偏離演義才標成前提已破 */
@@ -967,7 +976,7 @@ XX.engine = (function () {
       o['我的背景'] = bg;
       o['背景規則'] = '背景是玩家自述的過去，只當人物來歷與動機，不改世界書年表與名人行程；生平提到的名人只算傳聞或一面之緣，對方未必記得；有字時，敬重玩家的人稱字，上對下或無禮才直呼其名；志向只影響劇情給的機會，不替玩家做決定';
     }
-    o['合戰規則'] = '正式合戰（兩軍交鋒、攻城守城、參加大戰）只由玩家按【出征】、由面板判定勝負與傷亡；劇情裡的大軍交戰寫到兩軍對峙、準備就緒為止，不得自行寫出勝負，也不要用 troops、merit 記大戰的傷亡與戰功；單挑、小衝突照常描寫，本人傷勢用 hurt，零星折損可用 troops 負數';
+    o['合戰規則'] = '正式合戰（兩軍交鋒、攻城守城、參加大戰）只由玩家按【出征】、由面板判定勝負與傷亡；劇情裡的大軍交戰寫到兩軍對峙、準備就緒為止，不得自行寫出勝負，也不要用 troops、merit 記大戰的傷亡與戰功；寫到對峙時送 foe 事件報敵情：{"type":"foe","name":"敵軍名","lead":"主將","n":兵數,"q":"烏合|尋常|精銳|名將"}，兵數與成色照劇情實寫，不要為了讓玩家好打而寫少；單挑、小衝突照常描寫，本人傷勢用 hurt，零星折損可用 troops 負數；單挑勝負看武力差：差 5 以內互有勝負，低 10 以上多半落敗或負傷，低 20 以上難以生還，玩家不是每戰必勝';
     var hc = cityOf(s.place); if (hc) o['所在城'] = cityLabel(hc, s) + '（' + hc.t + '，屬' + (ownersAt(s.time.year, s.time.month)[hc.id] || '漢') + '）';
     if (s.world.news && s.world.news.length) o['近來天下事'] = s.world.news.slice(-4);
     var rec = Object.keys(s.npcs).filter(function (n) { return !s.npcs[n].gone && !isExtra(s, n); })

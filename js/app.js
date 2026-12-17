@@ -1577,11 +1577,13 @@
     if (S.troops < 1) return modal('<h3>⚔ 出征</h3><p>手下沒有兵馬。兵馬靠授官、招募、收編而來：劇情裡帶到兵，面板「待收下」按收編才算。</p><p class="small">單挑、小衝突不必出征，直接在劇情裡寫。</p>');
     if (S.hurt === '瀕死') return modal('<h3>⚔ 出征</h3><p>傷勢瀕死，上不了戰場。先養傷。</p>');
     var wars = E.warsOpen(S), here = E.cityOf(S.place);
-    var st = { war: (wars.filter(function (w) { return w.near; })[0] || {}).id || '', side: 0, foeName: E.absNow(S) < 184 * 12 + 2 ? '山賊' : E.absNow(S) < 185 * 12 + 1 ? '黃巾賊眾' : '賊眾', foeN: S.troops, foeQ: 1, t: '', tac: 'front' };
+    /* 敵情照劇情（AI 的 foe 事件，兩個月內有效）；劇情沒給就當作與我兵力相當的尋常敵軍。玩家不能自己改兵數與成色 */
+    var sf = S.foe && E.absNow(S) - S.foe.at <= 2 ? S.foe : null;
+    var st = { war: (wars.filter(function (w) { return w.near; })[0] || {}).id || '', side: 0, foeName: sf ? sf.name : E.absNow(S) < 184 * 12 + 2 ? '山賊' : E.absNow(S) < 185 * 12 + 1 ? '黃巾賊眾' : '賊眾', foeLead: sf ? sf.lead : '', foeN: sf ? sf.n : S.troops, foeQ: sf ? sf.q : 1, t: '', tac: 'front' };
     function opt() {
       var o = { tac: st.tac, where: S.place || '' };
       if (st.war) { o.war = st.war; o.side = st.side; var w = XX.WARS[st.war]; o.t = st.t || w.t; o.where = (E.cityById(w.city) || {}).n || o.where; }
-      else { var q = XX.FOES[st.foeQ]; o.foe = { name: st.foeName || '敵軍', n: Math.max(1, st.foeN | 0), tong: q[1], wu: q[2] }; o.t = st.t || (here ? here.t : '平原'); }
+      else { var q = XX.FOES[st.foeQ]; o.foe = { name: st.foeName || '敵軍', lead: st.foeLead || '', n: Math.max(1, st.foeN | 0), tong: q[1], wu: q[2] }; o.t = st.t || (here ? here.t : '平原'); }
       return o;
     }
     function draw() {
@@ -1600,8 +1602,9 @@
         }).join('') + '</div><p class="small">大局勝負由面板擲骰（我方大局勝算約 ' + Math.round(pl.war.p * 100) + '%；你的兵馬佔我方越多，越能左右戰局）。結果與演義相同就照常發生，偏離演義則前提已破，之後依新局勢推演。你這一部迎戰' + esc(pl.foe.lead) + '（約 ' + pl.foe.n + ' 人）。</p></div>';
         if (ow && !ow.near) h += '<p class="red">離戰場約 ' + ow.dist + ' 個月路程，趕不上。先動身前往' + esc((E.cityById(w.city) || {}).n || '') + '。</p>';
       } else {
-        h += '<div class="fld"><label>敵軍</label><div class="inrow"><input id="bfN" maxlength="16" value="' + esc(st.foeName) + '" placeholder="例如：黃巾賊眾"><input id="bfC" type="number" min="1" value="' + st.foeN + '" style="max-width:7em" title="敵軍兵力"></div>' +
-          '<div class="chips" style="margin-top:6px">' + XX.FOES.map(function (q, i) { return chip('bq', i, st.foeQ === i, esc(q[0]) + ' <small>統' + q[1] + '・武' + q[2] + '</small>'); }).join('') + '</div></div>';
+        var fq = XX.FOES[st.foeQ];
+        h += '<div class="fld"><label>敵軍</label><p><b>' + esc(st.foeName) + '</b>' + (st.foeLead ? '（' + esc(st.foeLead) + '）' : '') + '　約 ' + st.foeN + ' 人・' + esc(fq[0]) + ' <small>統' + fq[1] + '・武' + fq[2] + '</small></p>' +
+          '<p class="small">' + (sf ? '敵情照劇情寫的。' : '劇情還沒寫出敵情，先當作與你兵力相當的尋常敵軍。想打別的仗，先在劇情裡寫到兩軍對峙，AI 會報上敵情。') + '</p></div>';
       }
       var bc = w ? E.cityById(w.city) : here;
       h += '<div class="fld"><label>地形' + (bc ? ' <small>（' + (w ? '戰場在' : '') + esc(bc.n) + '一帶，' + esc(w ? w.t : bc.t) + '）</small>' : '') + '</label><div class="chips">' +
@@ -1618,7 +1621,6 @@
         else if ((g = e.target.closest('[data-bt]'))) { st.t = g.dataset.bt; draw(); }
         else if ((g = e.target.closest('[data-btac]'))) { st.tac = g.dataset.btac; draw(); }
       };
-      if ($('bfN')) { $('bfN').oninput = function () { st.foeName = this.value.trim(); }; $('bfC').onchange = function () { st.foeN = Math.max(1, parseInt(this.value, 10) || 1); draw(); }; }
       $('bGo').onclick = go;
     }
     function go() {
@@ -1632,7 +1634,7 @@
         '。我軍折損' + r.loss + '人（剩' + r.left + '），敵軍折損約' + r.foeLoss + '人；功績+' + r.merit + (r.fame ? '，名望' + (r.fame > 0 ? '+' : '') + r.fame : '') + '，士氣' + r.morale[0] + '→' + r.morale[1] +
         (r.exps.length ? '，' + r.exps.join('、') : '') + (r.hurt ? '；我' + r.hurt : '') + (r.died ? '；我戰死沙場' : '') + '。' +
         (m ? (m.broken ? '演義的「' + m.name + '」因我參戰，前提已破，之後的局勢依這個結果推演。' : '大局與演義的「' + m.name + '」相同，這件大事照常發生。') : '') + (r.fired.length ? '期間天下大事：' + firedTxt(r.fired) : '') +
-        '請描寫這場合戰的經過，不改變勝負與數字；戰果、傷亡、功績、我的傷勢與時間面板已算好，不要再送 merit、troops、hurt、time、exp、fame、morale；陣前單挑與個人交手可以描寫，但結果要和面板一致。', pre, ['merit', 'troops', 'hurt', 'time', 'exp', 'fame', 'morale']);
+        '請描寫這場合戰的經過，不改變勝負與數字；戰果、傷亡、功績、我的傷勢與時間面板已算好，不要再送 merit、troops、hurt、time、exp、fame、morale；陣前單挑與個人交手可以描寫，但結果要和面板一致。', pre, ['merit', 'troops', 'hurt', 'time', 'exp', 'fame', 'morale', 'foe']);
     }
     draw();
   }

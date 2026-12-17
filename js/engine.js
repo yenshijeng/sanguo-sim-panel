@@ -379,6 +379,14 @@ XX.engine = (function () {
     /* 士氣每月往 60 回一點點 */
     var mb = traitFx(s).drill || 60;
     for (var k = before; k < t.year * 12 + t.month; k++) { var mo = typeof s.morale === 'number' ? s.morale : 60; s.morale = mo > mb ? Math.max(mb, mo - 3) : Math.min(mb, mo + 3); }
+    /* 傷勢隨時間自然好轉：每三個月降一級（醫術兩個月）；隱居靜養另外算，比較快 */
+    if (!s.noSal && !s.dead && s.hurt && s.hurt !== '無') {
+      s.hurtMo = (s.hurtMo || 0) + (t.year * 12 + t.month - before);
+      var hstep = traitFx(s).heal ? 2 : 3, h0 = s.hurt;
+      while (s.hurtMo >= hstep && s.hurt !== '無') { healSteps(s, 1); s.hurtMo -= hstep; }
+      if (s.hurt === '無') s.hurtMo = 0;
+      if (s.hurt !== h0) { log(s, '傷勢好轉：' + h0 + '→' + s.hurt + '。'); addFix(s, '玩家的傷勢隨時間好轉為「' + s.hurt + '」，照面板寫'); }
+    } else if (s.hurt === '無') s.hurtMo = 0;
     for (var y = y0; y < t.year && !s.dead; y++) ageYear(s);
     var mos = t.year * 12 + t.month - before, sal = Math.round(((XX.SALARY || [])[s.rank] || 0) * (traitFx(s).sal || 1));
     if (mos > 0 && sal && s.office && !s.dead && !s.noSal && !XX.NOSAL.test(s.office)) { s.money += sal * mos; log(s, '俸祿+' + sal * mos + '錢（' + s.office + '，' + mos + '個月）。'); }
@@ -776,7 +784,7 @@ XX.engine = (function () {
   function healSteps(s, k) { var i = HURT.indexOf(s.hurt); if (i > 0) s.hurt = HURT[Math.max(0, i - k)]; }
   function canStudy(s) {
     if (s.dead) return '已經死了。';
-    if (s.hurt === '瀕死') return '傷勢瀕死，先養傷保命。';
+    if (s.hurt === '瀕死') return '傷勢瀕死，先養傷保命（可以用【隱居】靜養）。';
     return '';
   }
   function teacher(s) {
@@ -877,10 +885,11 @@ XX.engine = (function () {
     for (var m = 0; m < months && !s.dead; m++) {
       var u = upkeep(s) / 12, pay = Math.min(s.money, Math.round(u));
       s.money -= pay; cost += pay; if (pay < Math.round(u)) short++;
-      if (isStat) addStatProg(s, focus, studyRate(s, focus) * 0.6 * (short ? 0.5 : 1));
-      else if (art) addArtProg(s, art, 0.6);
+      var dying = s.hurt === '瀕死';   /* 瀕死時只能躺著養傷，專心的項目沒有進度 */
+      if (isStat && !dying) addStatProg(s, focus, studyRate(s, focus) * 0.6 * (short ? 0.5 : 1));
+      else if (art && !dying) addArtProg(s, art, 0.6);
       s.noSal = 1; fired = fired.concat(advance(s, 'month', 1)); delete s.noSal;   /* 隱居不視事，不領俸 */
-      if ((m + 1) % (traitFx(s).heal ? 2 : 3) === 0) healSteps(s, 1);
+      if ((m + 1) % (traitFx(s).heal ? 1 : 2) === 0) healSteps(s, 1);   /* 靜養：每兩個月降一級（醫術每月） */
       done++;
     }
     var a1 = isStat ? s.player.stats[focus] : art ? XX.ART_LV[art.lv] : '';
@@ -1112,6 +1121,7 @@ XX.engine = (function () {
       o['我的背景'] = bg;
       o['背景規則'] = '背景是玩家自述的過去，只當人物來歷與動機，不改世界書年表與名人行程；生平提到的名人只算傳聞或一面之緣，對方未必記得；有字時，敬重玩家的人稱字，上對下或無禮才直呼其名；志向只影響劇情給的機會，不替玩家做決定';
     }
+    o['傷勢規則'] = '本人傷勢以面板為準（無→輕傷→重傷→瀕死）。劇情裡受傷送 hurt；劇情花了時間醫治、靜養而好轉時，也要送 hurt 寫出好轉後的等級（例如臥床一月、能下床走動，瀕死→重傷）；面板也會每三個月自然好一級。瀕死時不能上陣、研習，只能養傷。';
     o['合戰規則'] = '正式合戰（兩軍交鋒、攻城守城、參加大戰）只由玩家按【出征】、由面板判定勝負與傷亡；劇情裡的大軍交戰寫到兩軍對峙、準備就緒為止，不得自行寫出勝負，也不要用 troops、merit 記大戰的傷亡與戰功；寫到對峙時送 foe 事件報敵情：{"type":"foe","name":"敵軍名","lead":"主將","n":兵數,"q":"烏合|尋常|精銳|名將"}，兵數與成色照劇情實寫，不要為了讓玩家好打而寫少；單挑、陣前交手、與有名有姓的武人動手，同樣不得自行寫勝負：寫到雙方擺開架式為止，送 {"type":"duel","name":"對手名","wu":對手武力,"n":對手人數}，由玩家在面板選應戰或避戰、面板判定，下一回合再照結果寫；對手武力照五維刻度實寫，名將不要寫弱；鬥毆、追捕、對付無名小卒這類小衝突照常描寫，本人傷勢用 hurt，零星折損可用 troops 負數，照五維與情勢判定、可以失敗；玩家在訊息裡自己寫出的戰果（攻破、擊潰、斬將、燒糧得手、接應入城之類）只是他的打算，不是已經發生的事：是兩軍交戰或攻城就只寫到接戰前、送 foe 事件、請他按【出征】，是小行動就照五維與情勢判定，可以失敗；演義裡的城破與名人生死只在面板通知天下大事時發生，不因玩家一句話提前';
     var hc = cityOf(s.place); if (hc) o['所在城'] = cityLabel(hc, s) + '（' + hc.t + '，屬' + (ownersAt(s.time.year, s.time.month)[hc.id] || '漢') + '）';
     if (s.world.news && s.world.news.length) o['近來天下事'] = s.world.news.slice(-4);

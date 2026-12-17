@@ -1542,7 +1542,7 @@
     draw();
   }
   function openSeclude() {
-    var why = E.canStudy(S); if (why) return modal('<h3>🏡 隱居</h3><p>' + why + '</p>');
+    if (S.dead) return modal('<h3>🏡 隱居</h3><p>已經死了。</p>');
     var focus = '', up = E.upkeep(S);
     function draw() {
       modal('<h3>🏡 隱居</h3><p class="small">回鄉或閉門隱居，時間一口氣過去，天下大事照樣發生。每年家用約 ' + up + ' 錢（目前 ' + S.money + ' 錢），錢不夠時進步減半。會照常變老，年過五十有壽終的風險。</p>' +
@@ -1557,9 +1557,9 @@
     }
     function go(m) {
       if (m >= 60 && !confirm('隱居 ' + m + ' 個月，出來時已經是' + (S.time.year + Math.floor((S.time.month - 1 + m) / 12)) + '年。確定？')) return;
-      var pre = RW.snap(), r = E.seclude(S, m, focus); closeModal(); $('mBody').onclick = null;
-      act('【隱居】在' + (S.place || '家中') + '隱居' + r.months + '個月' + (r.focus ? '，專心' + r.focus + '（' + r.before + '→' + r.after + '）' : '') + '，家用花了' + r.cost + '錢' + (r.short ? '，其中' + r.short + '個月錢不夠用' : '') + (r.dead ? '，期間身故' : '') +
-        '。期間天下大事：' + firedTxt(r.fired) + '請描寫隱居期間與出來時所見的人事變化；時間、錢與成長面板已算好，不要再送 time、exp、money。', pre, ['time', 'exp', 'money', 'troops']);
+      var h0 = S.hurt, pre = RW.snap(), r = E.seclude(S, m, focus); closeModal(); $('mBody').onclick = null;
+      act('【隱居】在' + (S.place || '家中') + '隱居' + r.months + '個月' + (r.focus ? '，專心' + r.focus + '（' + r.before + '→' + r.after + '）' : '') + '，家用花了' + r.cost + '錢' + (r.short ? '，其中' + r.short + '個月錢不夠用' : '') + (r.dead ? '，期間身故' : h0 !== S.hurt ? '，傷勢由' + h0 + '養到' + S.hurt : h0 && h0 !== '無' ? '，傷勢仍是' + h0 : '') +
+        '。期間天下大事：' + firedTxt(r.fired) + '請描寫隱居期間與出來時所見的人事變化；時間、錢、傷勢與成長面板已算好，不要再送 time、exp、money、hurt。', pre, ['time', 'exp', 'money', 'troops', 'hurt']);
     }
     draw();
   }

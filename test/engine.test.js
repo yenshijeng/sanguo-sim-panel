@@ -304,6 +304,16 @@ t('單挑由面板判定：名將武力照表、勝算看武力差、多打一�
   var m = E.resolvePending(s, s.pending.length - 1, true); assert.ok(/^【單挑】/.test(m) && /不要再送 hurt/.test(m));
   E.apply(s, [{ type: 'duel', name: '管亥', wu: 82 }]); assert.ok(/^【避戰】/.test(E.resolvePending(s, s.pending.length - 1, false)));
 });
+t('傷勢會自然好轉；瀕死可以隱居養傷但專心項目沒進度', function () {
+  var s = fresh(); s.hurt = '瀕死'; s.money = 99999;
+  E.advance(s, 'month', 2); assert.strictEqual(s.hurt, '瀕死');
+  E.advance(s, 'month', 1); assert.strictEqual(s.hurt, '重傷'); assert.ok(/重傷/.test(s.fix || ''));
+  assert.ok(E.canStudy(s) === '');
+  s = fresh(); s.hurt = '瀕死'; s.money = 99999; var z0 = s.player.stats['政治'];
+  var r = E.seclude(s, 2, '政治'); assert.strictEqual(s.hurt, '重傷'); assert.strictEqual(r.after, z0, '瀕死期間沒有進度');
+  s = fresh(); s.hurt = '重傷'; s.money = 99999; E.seclude(s, 4, ''); assert.strictEqual(s.hurt, '無', '靜養四個月：重傷→輕傷→無，不和自然好轉重複算');
+  assert.ok(/傷勢規則/.test(JSON.stringify(E.compact(fresh()))));
+});
 t('特技有面板效果：仁德兵馬上限、鬼謀奇襲、理財俸祿、練兵士氣', function () {
   var s = fresh(), c0 = E.troopCap(s); s.player.trait = '仁德'; assert.strictEqual(E.troopCap(s), Math.round(c0 * 1.2));
   s = fresh(); s.troops = 500; var o = { foe: { name: 'a', n: 500, tong: 60, wu: 60 }, tac: 'raid' }, a = E.battlePlan(s, o).p; s.player.trait = '鬼謀'; assert.ok(E.battlePlan(s, o).p > a);

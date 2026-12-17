@@ -860,6 +860,9 @@ XX.engine = (function () {
       (adj[u] || []).forEach(function (e) { var d = dist[u] + e[1]; if (dist[e[0]] === undefined || d < dist[e[0]]) dist[e[0]] = d; });
     }
   }
+  /* 路程換成天數：地圖上一段路約一個人走 8 日；帶兵三百以上行軍慢，約 15 日 */
+  function travelDays(s, d) { return d < 0 ? -1 : Math.round(d * (s && s.troops > 300 ? 15 : 8)); }
+  function daysText(n) { if (n < 0) return '未知'; if (n < 30) return '約' + Math.max(1, n) + '日'; var m = Math.round(n / 15) / 2; return '約' + (m % 1 ? Math.floor(m) + '個半' : m + '個') + '月'; }
   /* 某年某月各城的勢力（照 XX.OWNERS 依序套用；'*' 全部，'*某' 目前屬於某的城） */
   function ownersAt(y, m) {
     var now = y * 12 + m, own = {};
@@ -886,7 +889,8 @@ XX.engine = (function () {
       return XX.WARS && XX.WARS[e.id] && s.world.fired.indexOf(e.id) < 0 && now >= a - 2 && now <= a;
     }).map(function (e) {
       var w = XX.WARS[e.id], d = here ? route(here.id, w.city) : -1;
-      return { id: e.id, ev: e, war: w, dist: d, near: d < 0 || d <= 2 };
+      var dd = travelDays(s, d);
+      return { id: e.id, ev: e, war: w, dist: d, days: dd, near: d < 0 || dd <= 60 };
     });
   }
   function side(arr) { return { name: arr[0], lead: arr[1], n: arr[2], tong: arr[3], wu: arr[4] }; }
@@ -1048,7 +1052,7 @@ XX.engine = (function () {
     canStudy: canStudy, teacher: teacher, studyRate: studyRate, study: study, upkeep: upkeep, seclude: seclude,
     promoParts: promoParts, promote: promote, deathP: deathP, advance: advance,
     cityById: cityById, cityOf: cityOf, absNow: absNow, zhouOf: zhouOf, cityLabel: cityLabel, route: route, ownersAt: ownersAt,
-    morale: morale, warsOpen: warsOpen, battlePlan: battlePlan, battle: battle, battleDays: battleDays,
+    morale: morale, travelDays: travelDays, daysText: daysText, warsOpen: warsOpen, battlePlan: battlePlan, battle: battle, battleDays: battleDays,
     compact: compact, pool: pool, bgMoney: bgMoney, heirErr: heirErr, clanOf: clanOf, facFit: facFit, bridgeHint: bridgeHint, clanBans: clanBans, advMoney: advMoney, advEvents: advEvents, modelRec: modelRec, modelTip: modelTip, log: log, findItem: findItem, uniqMove: uniqMove, isExtra: isExtra, renameNpc: renameNpc
   };
 })();

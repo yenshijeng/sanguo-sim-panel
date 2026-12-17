@@ -315,8 +315,10 @@
     }).join('') : '<li class="empty">尚無</li>';
     $('meLook').textContent = [p.look, p.outfit].filter(Boolean).join('；') || '（未描述）';
 
-    $('pendBox').hidden = !S.pending.length;
-    $('pending').innerHTML = S.pending.map(function (p, i) {
+    var foeNow = S.foe && S.troops > 0 && E.absNow(S) - S.foe.at <= 2 ? S.foe : null;
+    $('pendBox').hidden = !S.pending.length && !foeNow;
+    $('pending').innerHTML = (foeNow ? '<li><b>⚔ 兩軍對峙：' + esc(foeNow.name) + '</b><br><small>約 ' + foeNow.n + ' 人・' + esc(XX.FOES[foeNow.q][0]) + (foeNow.lead ? '，' + esc(foeNow.lead) + '率領' : '') + '。要開戰就按出征，由面板判定勝負、傷亡與功績。</small>' +
+      '<div class="pb"><button data-foe="go">出征</button><button data-foe="no">不打</button></div></li>' : '') + S.pending.map(function (p, i) {
       var e = p.e, t, sub, yes = '收下', no = '不收';
       if (p.kind === 'offer') {
         var tier = E.postTier(e.post);
@@ -1493,6 +1495,8 @@
 
   /* ---------- 待收下（兵馬、招攬授官要玩家按；應命／婉拒會送一句話給 AI）---------- */
   $('pending').addEventListener('click', function (e) {
+    var f = e.target.closest('[data-foe]');
+    if (f && S) { if (f.dataset.foe === 'go') openBattle(); else { delete S.foe; save(); render(); } return; }
     var b = e.target.closest('[data-pend]'); if (!b || !S) return;
     var pre = RW.snap(), msg = E.resolvePending(S, +b.dataset.pend, b.dataset.ok === '1');
     if (msg) act(msg + '（面板已更新官職與主公，請寫出後續。）', pre); else { save(); render(); }
@@ -1590,18 +1594,18 @@
     function draw() {
       var o = opt(), pl = E.battlePlan(S, o), w = st.war ? XX.WARS[st.war] : null, ow = wars.filter(function (x) { return x.id === st.war; })[0];
       var h = '<h3>⚔ 出征</h3><p class="small">率兵 ' + S.troops + ' 人（統率 ' + S.player.stats['統率'] + '、武力 ' + S.player.stats['武力'] + '、士氣 ' + pl.morale +
-        (S.player.trait && S.player.trait !== '無' ? '、特技' + esc(S.player.trait) : '') + '）。勝負、傷亡、功績由面板判定，AI 只負責演出。演義大戰會花一個月；自訂戰事看雙方兵力，百人以下一兩日，千人以上一個月。</p>';
+        (S.player.trait && S.player.trait !== '無' ? '、特技' + esc(S.player.trait) : '') + '）。勝負、傷亡、功績由面板判定，AI 只負責演出。什麼時候用：劇情寫到兩軍對峙（右欄會出現「兩軍對峙」卡），或演義大戰正在開打。小打小鬧、單挑直接在劇情裡寫就好。演義大戰會花一個月；自訂戰事看雙方兵力，百人以下一兩日，千人以上一個月。</p>';
       if (wars.length) {
         h += '<div class="fld"><label>戰事</label><div class="chips col">' + wars.map(function (x) {
           return chip('bwar', x.id, st.war === x.id, '演義大戰：' + esc(x.ev.name) + ' <small>' + esc(E.dateLabel(x.ev.y, x.ev.m)) + '・' + esc(x.ev.where) +
-            (x.dist >= 0 ? '・路程 ' + x.dist + ' 個月' : '') + (x.near ? '' : '・太遠') + '</small>');
+            (x.dist >= 0 ? '・路程' + E.daysText(x.days) : '') + (x.near ? '' : '・太遠') + '</small>');
         }).join('') + chip('bwar', '', !st.war, '其他戰事（剿賊、遭遇、攻守城）') + '</div></div>';
       }
       if (w) {
         h += '<div class="fld"><label>加入哪一方</label><div class="chips">' + w.sides.map(function (sd, i) {
           return chip('bside', i, st.side === i, esc(sd[0]) + ' <small>主將' + esc(sd[1]) + '・約 ' + sd[2] + ' 人</small>');
         }).join('') + '</div><p class="small">大局勝負由面板擲骰（我方大局勝算約 ' + Math.round(pl.war.p * 100) + '%；你的兵馬佔我方越多，越能左右戰局）。結果與演義相同就照常發生，偏離演義則前提已破，之後依新局勢推演。你這一部迎戰' + esc(pl.foe.lead) + '（約 ' + pl.foe.n + ' 人）。</p></div>';
-        if (ow && !ow.near) h += '<p class="red">離戰場約 ' + ow.dist + ' 個月路程，趕不上。先動身前往' + esc((E.cityById(w.city) || {}).n || '') + '。</p>';
+        if (ow && !ow.near) h += '<p class="red">離戰場路程' + E.daysText(ow.days) + '，趕不上。先動身前往' + esc((E.cityById(w.city) || {}).n || '') + '。</p>';
       } else {
         var fq = XX.FOES[st.foeQ];
         h += '<div class="fld"><label>敵軍</label><p><b>' + esc(st.foeName) + '</b>' + (st.foeLead ? '（' + esc(st.foeLead) + '）' : '') + '　約 ' + st.foeN + ' 人・' + esc(fq[0]) + ' <small>統' + fq[1] + '・武' + fq[2] + '</small></p>' +
@@ -1682,7 +1686,7 @@
       if (c) {
         var d = here ? E.route(here.id, c.id) : -1;
         info = '<p><b>' + esc(c.n) + '</b> <small>' + esc(E.zhouOf(c, S) + '・' + c.jun + '郡・' + c.t) + '</small>　屬 <b>' + esc(own[c.id] || '漢') + '</b>' +
-          (here ? (c.id === here.id ? '　<span class="gold">你在這裡</span>' : '　路程約 ' + d + ' 個月') : '') + '</p>';
+          (here ? (c.id === here.id ? '　<span class="gold">你在這裡</span>' : '　路程' + E.daysText(E.travelDays(S, d)) + (S.troops > 300 ? '（帶兵行軍）' : '')) : '') + '</p>';
         if (S && !S.dead && here && c.id !== here.id) info += '<div class="nav"><button class="btn pri" id="mpGo">動身前往' + esc(c.n) + '</button></div>';
       }
       var broke = S && (S.world.broken || []).some(function (id) { return S.world.fired.indexOf(id) >= 0; });
@@ -1695,8 +1699,8 @@
       $('mBody').onclick = function (e) {
         var g = e.target.closest('[data-city]'); if (g) { sel = g.dataset.city; draw(); return; }
         if (e.target.id === 'mpGo') {
-          var t = E.cityById(sel), dd = E.route(here.id, t.id); closeModal(); $('mBody').onclick = null;
-          draft('我收拾行裝，動身前往' + E.zhouOf(t, S) + t.jun + '的' + t.n + '（路程約' + dd + '個月）。');
+          var t = E.cityById(sel), dd = E.travelDays(S, E.route(here.id, t.id)); closeModal(); $('mBody').onclick = null;
+          draft('我收拾行裝，' + (S.troops > 300 ? '率軍' : '') + '動身前往' + E.zhouOf(t, S) + t.jun + '的' + t.n + '（路程' + E.daysText(dd) + '，到了請用 time 回報約' + dd + '日）。');
         }
       };
     }

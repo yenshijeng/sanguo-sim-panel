@@ -281,7 +281,8 @@
     $('meSub').textContent = p.gender + '・' + S.life.age + '歲・' + (p.ident || '') + (p.zi ? '・字' + p.zi : '') + (p.hao ? '・人稱「' + p.hao + '」' : '');
     var hc0 = p.home && E.cityById(p.home), cl0 = E.clanOf(p.clan);
     $('meSub').title = [hc0 ? '籍貫：' + E.cityLabel(hc0, S) : '', cl0 && cl0.id !== 'ping' ? '家世：' + cl0.name : '', p.aim ? '志向：' + p.aim : '', p.bio ? '生平：' + p.bio : ''].filter(Boolean).join('\n');
-    $('meRealm').textContent = E.rankLabel(S) + (S.office ? '（' + E.rankName(S.rank) + '）' : '');
+    var gen = (E.isMil(S) ? XX.RANK_MIL : XX.RANK_CIV)[S.rank] || E.rankName(S.rank);
+    $('meRealm').textContent = E.rankLabel(S) + (S.office && S.office !== gen ? '（第' + S.rank + '階・' + (E.isMil(S) ? '武職' : '文職') + '，同' + gen + '）' : '');
     var need = E.needMerit(S), can = E.canPromote(S);
     $('meXp').textContent = need ? (can ? '可申請升遷・' : '功績 ') + S.merit + ' / ' + need : '功績 ' + S.merit;
     $('meXp').classList.toggle('bn', can);

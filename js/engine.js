@@ -790,7 +790,7 @@ XX.engine = (function () {
     if (s.dead) return { ok: false, rate: pp.rate, target: tname, fired: fired };
     if (ok) {
       s.merit -= need; s.rank = pp.target; s.fails = 0;
-      var two = tname.split('・'); s.office = two.length > 1 ? (pp.mil ? two[1] : two[0]) : tname.replace(/級$/, '');
+      s.office = (pp.mil ? XX.RANK_MIL : XX.RANK_CIV)[pp.target] || tname.replace(/級$/, '');
       log(s, '升遷成功，晉為' + tname + '（' + s.office + '）！');
     } else {
       s.merit = Math.max(0, s.merit - Math.round(need * 0.2)); s.fails++;

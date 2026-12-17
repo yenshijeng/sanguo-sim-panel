@@ -91,14 +91,18 @@ el.setAttribute('class',nx||x[1])})})}
 function lastAi(any){var w=welc(),all=w.all,i=all.length-1;if(any)while(i>=0&&isUser(all[i]))i--;var m=all[i];return m&&!isUser(m)&&!before(m,w.el)?m:null}
 function pTime(t){t=t||(armed&&armed.obj&&armed.obj['時間']);var x=String(t||'').match(/^(.+?年)(.+?)・(.+?時)/);return x?{y:x[1],md:x[2],shi:x[3]}:null}
 /* 發送時附給 AI 的面板時間：AI 照抄這個時間也算對（事件裡的 time 會再把面板往後推） */
+/* 日期正規化：二十二＝廿二、十五＝十五日＝15，比對年＋月數＋日數 */
+function cnN(t){t=String(t||'').replace(/[日號号]$/,'').replace(/^初/,'').replace(/廿/,'二十').replace(/卅/,'三十');if(/^\d+$/.test(t))return +t;var D={'〇':0,'一':1,'二':2,'兩':2,'三':3,'四':4,'五':5,'六':6,'七':7,'八':8,'九':9},k=t.indexOf('十');
+if(k<0)return t.length===1&&t in D?D[t]:NaN;var a=k?D[t.slice(0,k)]:1,b=t.slice(k+1)?D[t.slice(k+1)]:0;return t.length>3||a==null||b==null?NaN:a*10+b}
+function nDate(t){var x=String(t||'').replace(/\s/g,'').match(/^(.*?年)(閏)?(正|[〇一二三四五六七八九十\d]+)月(.+)$/);if(!x)return t;var m=x[3]==='正'?1:cnN(x[3]),d=cnN(x[4]);return isNaN(m)||isNaN(d)?t:x[1]+(x[2]||'')+m+'/'+d}
 var SENTT='sz.sentT';function sentDate(){var v="";try{v=localStorage.getItem(SENTT)||""}catch(e){}var P=v?pTime(v):null;return P?P.y+P.md:''}
 function fixDate(){if(waiting||Object.keys(wait).length)return;var m=lastAi(),P=pTime();if(!m||!P)return;
 var ec=evNode(m);if(ec&&!seen[evKey(ec,m)])return;/* 這則的事件還沒交給面板套用：面板時間還是舊的，先不比 */
 var st=[].slice.call(m.querySelectorAll('.hc-st')).filter(function(e){return !e.hasAttribute('data-szfix')})[0];if(!st)return;
 var raw=st.getAttribute('data-szorig')||st.textContent||'',k=raw.search(/[｜|]/),seg=k<0?raw:raw.slice(0,k),rest=k<0?'':raw.slice(k),pa=seg.split('・');
-if(pa.length<2||!/年$/.test(pa[0].trim()))return;var ai=(pa[0].trim()+pa[1].trim()),pd=P.y+P.md,sd=sentDate();
+if(pa.length<2||!/年$/.test(pa[0].trim()))return;var ai=nDate(pa[0].trim()+pa[1].trim()),pd=nDate(P.y+P.md),sd=nDate(sentDate());
 var cl=st.previousElementSibling&&st.previousElementSibling.getAttribute('data-szst')==='1'?st.previousElementSibling:null;
-if(ai===pd||(sd&&ai===sd)){if(cl)cl.remove();if(st.hasAttribute('data-szhide')){st.removeAttribute('data-szhide');st.style.display=''}return}
+if(ai===pd||(sd&&ai===sd)){/* 同一天（只是寫法不同）或照抄發送時的時間 */if(cl)cl.remove();if(st.hasAttribute('data-szhide')){st.removeAttribute('data-szhide');st.style.display=''}return}
 if(!st.hasAttribute('data-szorig')){st.setAttribute('data-szorig',raw);st.setAttribute('data-sznote','上回合開頭的時空列寫成「'+pa[0].trim()+pa[1].trim()+'」，但面板時間是「'+pd+'」；日期只照面板，劇情裡過了多久要用 time 事件回報，不要自己跳日期')}
 var nt=P.y+'・'+P.md+'・'+((pa[2]||'').trim()||P.shi)+rest;
 if(!cl){cl=document.createElement(st.tagName.toLowerCase());cl.className=st.className;cl.setAttribute('data-szfix','1');cl.setAttribute('data-szst','1');st.parentNode.insertBefore(cl,st)}

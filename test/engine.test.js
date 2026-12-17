@@ -332,6 +332,9 @@ t('劇情對帳：兵數與傷勢寫了卻沒送事件時跳卡，照面板會�
   assert.strictEqual(E.syncScan(s, story, ['troops', 'hurt']), null, '這回合送過事件就不比');
   assert.strictEqual(E.syncScan(s, '城頭的黃巾還有三千多人，你的部下嚴陣以待。', []), null, '敵軍人數不算');
   assert.strictEqual(E.syncScan(s, '弟兄們清點下來，還有四百九十多人。', []), null, '差距小不問');
+  s.office = '都尉（試守）'; var v = E.syncScan(s, '你皺眉：「八月攻城時還有四百六十多，怎麼現在還多了？」\n他頓了頓，又說：「都尉，這四百八十多人裡，能打的大概三百出頭。」', []);
+  assert.ok(v && v[0].to === 480, '實際案例：旁人稱都尉、這四百八十多人裡');
+  assert.strictEqual(E.syncScan(s, '黃巾那邊，這三千多人裡多半是饑民。', []), null, '這N人指敵軍不算');
   assert.ok(E.syncScan(s, '王猛拿著名冊點過去：「都尉，點完了。現在還有四百八十三人。」', []), '實際案例：點名 483、面板 500 要問');
   s.hurt = '無'; assert.strictEqual(E.syncScan(s, '張飛受了重傷，被抬下陣去。', []), null, '別人的傷不算');
 });

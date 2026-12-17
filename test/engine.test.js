@@ -223,6 +223,12 @@ t('平衡：名望一回合最多 +10；招攬跳兩階以上只升一階（試�
   assert.ok(s.foe && s.foe.n === 800 && s.foe.q === 2);
   s.troops = 300; E.battle(s, { foe: { name: '黑山賊', n: 800, tong: 68, wu: 66 } }); assert.ok(!s.foe);
 });
+t('有官職每月領俸祿；舊存檔的神射描述會換成新版', function () {
+  var s = fresh(); s.rank = 3; s.office = '軍司馬'; var m0 = s.money;
+  E.advance(s, 'month', 2); assert.strictEqual(s.money, m0 + XX.SALARY[3] * 2);
+  s.player.trait = '神射'; s.player.traitDesc = '百步穿楊，箭無虛發'; E.migrate(s);
+  assert.ok(/不是箭箭必中/.test(s.player.traitDesc), s.player.traitDesc);
+});
 t('出征：大戰不在時間窗內就不能參加', function () {
   var s = fresh(); s.troops = 300;
   assert.ok(!E.warsOpen(s).some(function (w) { return w.id === 't200d'; }));

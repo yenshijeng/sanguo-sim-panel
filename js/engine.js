@@ -88,6 +88,7 @@ XX.engine = (function () {
   function migrate(s) {
     if (!s.time.day) s.time.day = 1;
     if (!s.world) s.world = { fired: [] };
+    if (s.player && XX.TRAIT_OLD && s.player.traitDesc && XX.TRAIT_OLD[s.player.trait] === s.player.traitDesc) s.player.traitDesc = traitDesc(s.player.trait);
     if (!s.world.news) s.world.news = [];
     if (!s.world.broken) s.world.broken = [];
     if (!s.world.warRes) s.world.warRes = {};
@@ -328,6 +329,8 @@ XX.engine = (function () {
     /* 士氣每月往 60 回一點點 */
     for (var k = before; k < t.year * 12 + t.month; k++) { var mo = typeof s.morale === 'number' ? s.morale : 60; s.morale = mo > 60 ? Math.max(60, mo - 3) : Math.min(60, mo + 3); }
     for (var y = y0; y < t.year && !s.dead; y++) ageYear(s);
+    var mos = t.year * 12 + t.month - before, sal = (XX.SALARY || [])[s.rank] || 0;
+    if (mos > 0 && sal && s.office && !s.dead) { s.money += sal * mos; log(s, '俸祿+' + sal * mos + '錢（' + s.office + '，' + mos + '個月）。'); }
     return fired;
   }
   function parseTime(str) {
@@ -956,13 +959,13 @@ XX.engine = (function () {
       '我': p.name + '/' + p.gender + '/' + s.life.age + '歲' + (p.ident ? '/' + p.ident : ''),
       '五維': STATS().map(function (k) { return k + st[k]; }).join(' '),
       '五維刻度': '30常人，50合格，65一郡之才，75一州之選，85名將名臣，95以上冠絕一時（呂布武力約100，關羽、張飛約97，趙雲約96）；人物評價與單挑強弱照這個刻度，不要誇大玩家',
-      '特技': (p.trait || '無') + (p.traitDesc ? '：' + p.traitDesc : ''),
+      '特技': (p.trait || '無') + (p.traitDesc ? '：' + p.traitDesc : '') + (p.trait && p.trait !== '無' ? '（特技只是加成，成敗仍看五維與情勢）' : ''),
       '官職': rankLabel(s) + '（' + rankName(s.rank) + '）',
       '主公': s.lord || '無',
       '兵力': s.troops + '/' + troopCap(s) + '，士氣' + morale(s),
       '錢': s.money, '功績': s.merit + '/' + needMerit(s), '名望': s.fame, '德望': s.virtue,
       '傷': s.hurt, '地點': s.place || '未定', '時間': timeLabel(s),
-      '數值規則': '錢用 money 事件（五銖錢），不要把錢當物品；這個官階每回合錢的收入上限' + cashCap(s) + '、功績上限' + meritCap(s) + '，超過不入帳；兵馬增減用 troops（正數增加、負數折損，都由玩家確認才算）；n 是這回合新發生的變化，不是剩下的人數，面板上的兵力已經是現況，不要為了對齊人數再送一筆；官職、主公只能由玩家接受 offer 或按【升遷】改變，劇情不得自行寫玩家升官；五維成長只送 exp 事件，由面板決定加多少；部隊士氣有變（犒賞、操練、欠餉、斷糧、敗逃、譁變、主將受傷或立威）送 morale，n 在 -15 到 15，正式合戰的士氣由面板算'
+      '數值規則': '錢用 money 事件（五銖錢），不要把錢當物品；賞賜的金帛要換算成錢送 money（黃金一斤約一萬錢、一貫一千錢、絹一匹約五百錢），不要只寫在正文；俸祿面板每月自動發，不要另送；能不能買照面板上的錢，錢夠就照常成交；這個官階每回合錢的收入上限' + cashCap(s) + '、功績上限' + meritCap(s) + '，超過不入帳；兵馬增減用 troops（正數增加、負數折損，都由玩家確認才算）；n 是這回合新發生的變化，不是剩下的人數，面板上的兵力已經是現況，不要為了對齊人數再送一筆；官職、主公只能由玩家接受 offer 或按【升遷】改變，劇情不得自行寫玩家升官；五維成長只送 exp 事件，由面板決定加多少；部隊士氣有變（犒賞、操練、欠餉、斷糧、敗逃、譁變、主將受傷或立威）送 morale，n 在 -15 到 15，正式合戰的士氣由面板算'
     };
     var bg = {};
     if (p.zi) bg['字'] = p.zi;

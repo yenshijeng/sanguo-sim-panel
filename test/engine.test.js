@@ -229,6 +229,17 @@ t('有官職每月領俸祿；舊存檔的神射描述會換成新版', function
   s.player.trait = '神射'; s.player.traitDesc = '百步穿楊，箭無虛發'; E.migrate(s);
   assert.ok(/不是箭箭必中/.test(s.player.traitDesc), s.player.traitDesc);
 });
+t('一次性補救：舊版招攬降級與主公變成自己，會依紀事恢復', function () {
+  var s = fresh(); var me = s.player.name;
+  s.log.push({ t: '', s: '升遷成功，晉為太守・中郎將（中郎將）！' });
+  s.log.push({ t: '', s: '接受談文擢的招攬，出任中郎將府屬官（郡丞・都尉）。' });
+  s.rank = 4; s.office = '中郎將府屬官'; s.lord = me; delete s.fixDemote;
+  E.migrate(s);
+  assert.strictEqual(s.rank, 5); assert.strictEqual(s.office, '中郎將'); assert.strictEqual(s.lord, '談文擢');
+  assert.ok(/官階恢復/.test(s.fix || ''));
+  s.rank = 4; E.migrate(s); assert.strictEqual(s.rank, 4, '只跑一次');
+  var n = fresh(); assert.ok(n.fixDemote && n.rank === 0, '新局不受影響');
+});
 t('出征：大戰不在時間窗內就不能參加', function () {
   var s = fresh(); s.troops = 300;
   assert.ok(!E.warsOpen(s).some(function (w) { return w.id === 't200d'; }));

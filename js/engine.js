@@ -85,9 +85,35 @@ XX.engine = (function () {
     if (GOLD.test(n)) return 10000;
     return 0;
   }
+  /* 一次性補救：舊版接受比現職低的招攬會降級、主公還可能變成玩家自己。
+     照紀事重播一遍（接受招攬不降級），算出應有的官階與官職；比現在高就恢復。只跑一次。 */
+  function fixDemote(s) {
+    if (s.fixDemote || !s.log || !s.player) return;
+    s.fixDemote = 1;
+    var idx = function (nm) { for (var i = 0; i < XX.RANKS.length; i++) if (XX.RANKS[i].name === nm) return i; return -1; };
+    var cur = -1, off = '', lord = '', hit = false, me = s.player.name;
+    s.log.forEach(function (x) {
+      var t = String(x && x.s || ''), m;
+      if ((m = t.match(/^升遷成功，晉為(.+?)（(.+?)）！/))) { var r = idx(m[1]); if (r >= 0) { cur = r; off = m[2]; } }
+      else if ((m = t.match(/^接受(.+?)的(招攬|授官|舉孝廉|投效)，出任(.+?)（(.+?)）。/))) {
+        var r2 = idx(m[4]);
+        if ((m[2] === '招攬' || m[2] === '投效') && m[1] !== me) lord = m[1];
+        if (r2 < 0) return;
+        if (cur >= 0 && r2 < cur) hit = true; else { cur = r2; off = m[3]; }
+      }
+    });
+    var notes = [];
+    if (hit && cur > s.rank) { notes.push('官階恢復為' + rankName(cur) + '（' + off + '）'); s.rank = cur; s.office = off; }
+    if (s.lord && s.lord === me) { notes.push('主公由自己改回' + (lord || '無')); s.lord = lord; }
+    if (notes.length) {
+      log(s, '（面板更正：舊版接受招攬時的錯誤已修正，' + notes.join('；') + '。）');
+      addFix(s, '面板修正了先前的錯誤：' + notes.join('；') + '，請照現在的官職與主公接著寫');
+    }
+  }
   function migrate(s) {
     if (!s.time.day) s.time.day = 1;
     if (!s.world) s.world = { fired: [] };
+    if (s.log && s.player && !s.fixDemote) fixDemote(s);
     if (s.player && XX.TRAIT_OLD && s.player.traitDesc && XX.TRAIT_OLD[s.player.trait] === s.player.traitDesc) s.player.traitDesc = traitDesc(s.player.trait);
     if (!s.world.news) s.world.news = [];
     if (!s.world.broken) s.world.broken = [];

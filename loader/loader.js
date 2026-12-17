@@ -74,12 +74,17 @@ var w=document.createTreeWalker(m,NodeFilter.SHOW_TEXT,null),n,hit=null;while((n
 if(!hit)return;var t=hit.nodeValue,p=t.search(RX),a=t.lastIndexOf('{',p),z=a<0?-1:jsonEnd(t,a);if(z<0)return;var js=t.slice(a,z);try{JSON.parse(js)}catch(e){return}
 var sp=document.createElement('span');sp.className='sz-ev';sp.style.display='none';sp.textContent=js;var par=hit.parentNode,aft=t.slice(z).replace(/^\s*```\s*/,''),bef=t.slice(0,a).replace(/```(szs|json)?\s*$/,'');
 par.insertBefore(document.createTextNode(bef),hit);par.insertBefore(sp,hit);hit.nodeValue=aft})}
-function scan(){if(!ready||mpage()||!atEnd())return;try{fixRaw()}catch(e){}
+function scan(){if(!ready||mpage()||!atEnd())return;try{fixRaw()}catch(e){}try{storyScan()}catch(e){}
 var nodes=[].slice.call(document.querySelectorAll('pre code,.sz-ev')).filter(function(c){return !root.contains(c)});
 var w=welc(),W=w.el,F=evFrom(w.all);
 nodes.forEach(function(c){var t=c.textContent||'';if(t.indexOf(OPN)>=0)return;if(!RX.test(t)&&!((' '+(c.className||'')+' ').indexOf(' language-szs ')>=0&&/"type"\s*:/.test(t)))return;
 var mm=c.closest('.message-item,[data-lt="message"]');if(mm&&isUser(mm))return;if(mm&&before(mm,W))return;if(mm&&w.all.indexOf(mm)<=F)return;
 var x=evInfo(c,mm),k=x.k,ko=evKeyOld(c,mm);if(seen[ko]&&!seen[k]){mark(k);sigPut(x)}if(seen[k]||wait[k])return;wait[k]=1;sigPut(x);send({t:'events',id:k,alt:ko,text:t,pu:mm?puOf(mm,w.all):'',story:mm?storyOf(mm):''})})}
+/* 最新一則 AI 回覆沒有事件區塊（AI 忘了送）：生成完後單獨把正文交給面板對帳；同一則只送一次 */
+var lastSt='';
+function storyScan(){if(waiting||!ready||mpage())return;var w=welc(),all=w.all,m=all[all.length-1];if(!m||isUser(m)||before(m,w.el))return;
+if([].some.call(m.querySelectorAll('pre code,.sz-ev'),function(c){return RX.test(c.textContent||'')}))return;
+var t=storyOf(m);if(!t)return;var k='st:'+djb(t.slice(0,400))+':'+t.length;if(k===lastSt)return;lastSt=k;send({t:'story',id:k,story:t})}
 /* 這則回覆的正文（不含按鈕）：面板拿來比對劇情與兵數、傷勢 */
 function storyOf(m){try{return parseMsg(m).filter(function(b){return b.k!=='btn'&&b.t}).map(function(b){return b.t}).join('\n').slice(-8000)}catch(e){return ''}}
 var tlSig='',tlN=0,tlSent='',cvId='';function tlScan(){if(!ready||mpage()||waiting||!atEnd())return;var w=welc(),all=(w.i>0?w.all.slice(w.i):w.all).slice(-60),list=[];

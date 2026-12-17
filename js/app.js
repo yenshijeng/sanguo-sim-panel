@@ -15,6 +15,7 @@
     else if (d.t === 'busy') setBusy(!!d.on);
     else if (d.t === 'conv') { curRv = d.rv | 0; onConv(d.id || '', d.u | 0, d.run || '', d.bak || '', d.role || '', d.cloud || ''); }
     else if (d.t === 'events') onEvents(d);
+    else if (d.t === 'story') onStory(d);
     else if (d.t === 'tl') { if (S && d.conv === conv) RW.timeline(d); }
     else if (d.t === 'consumed') onConsumed(d.lore || []);
     else if (d.t === 'fillres') { if (d.s && d.s.indexOf('已送出') < 0) toast(d.s); }
@@ -155,6 +156,13 @@
     checkEnd();
   }
 
+  /* AI 這回合沒送任何事件：照樣拿正文和面板對帳（同一則只比一次） */
+  function onStory(d) {
+    if (!S || !d.id || (S.evd || []).indexOf(d.id) >= 0) return;
+    S.evd = (S.evd || []).concat(d.id).slice(-40);
+    if (E.syncScan(S, d.story, S.block || [])) toast('劇情與面板有出入，請看右欄');
+    save(); render();
+  }
   /* ---------- 送出 ---------- */
   function sendText(t) {
     t = String(t || '').trim(); if (!t || busy) return;

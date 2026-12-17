@@ -855,7 +855,7 @@ XX.engine = (function () {
   }
   var RX_NUM = '([0-9]+|[零〇一二兩三四五六七八九十百千萬]+)';
   var RX_TROOP = new RegExp('(還有|還剩|剩下|只剩|剩|尚存|收攏了?|清點下來|清點後|點檢下來|現有|共有|一共)(約|大約|將近|不到|不足|足足|只有)?' + RX_NUM + '(多|餘|來|幾)?(個|名)?(人|兵|騎|弟兄|號人)', 'g');
-  var RX_OWN = /弟兄|部下|麾下|手下|本部|我部|你部|咱們|我們|人馬|部曲|義勇|鄉勇|私兵|親兵|你手|我手|你的兵|我的兵/;
+  var RX_OWN = /名冊|點名|點完|點過|清點|點檢|列隊|集合|弟兄|部下|麾下|手下|本部|我部|你部|咱們|我們|人馬|部曲|義勇|鄉勇|私兵|親兵|你手|我手|你的兵|我的兵/;
   var RX_FOE = /賊|敵|黃巾|對方|他們|守軍|叛軍|羌|胡|官軍那邊/;
   var HURT_RX = [
     ['無', /傷(勢|口)?(已經|已|都|全)?(痊癒|好了|大好|全好|好全)|痊癒|傷癒|康復|行動如常|恢復如初/],
@@ -876,7 +876,7 @@ XX.engine = (function () {
         if (!RX_OWN.test(win) || RX_FOE.test(near) || !(n >= 5) || n > troopCap(s) * 2) continue;
         last = { n: n, q: text.slice(Math.max(0, m.index - 16), m.index + m[0].length) };
       }
-      if (last && Math.abs(last.n - s.troops) >= Math.max(10, Math.round(s.troops * 0.05)) && no.troops !== last.n)
+      if (last && Math.abs(last.n - s.troops) >= Math.max(10, Math.round(s.troops * 0.03)) && no.troops !== last.n)
         items.push({ k: 'troops', to: last.n, cur: s.troops, q: clip(last.q) });
     }
     if (skip.indexOf('hurt') < 0) {

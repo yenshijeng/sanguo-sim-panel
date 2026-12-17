@@ -332,6 +332,7 @@ t('劇情對帳：兵數與傷勢寫了卻沒送事件時跳卡，照面板會�
   assert.strictEqual(E.syncScan(s, story, ['troops', 'hurt']), null, '這回合送過事件就不比');
   assert.strictEqual(E.syncScan(s, '城頭的黃巾還有三千多人，你的部下嚴陣以待。', []), null, '敵軍人數不算');
   assert.strictEqual(E.syncScan(s, '弟兄們清點下來，還有四百九十多人。', []), null, '差距小不問');
+  assert.ok(E.syncScan(s, '王猛拿著名冊點過去：「都尉，點完了。現在還有四百八十三人。」', []), '實際案例：點名 483、面板 500 要問');
   s.hurt = '無'; assert.strictEqual(E.syncScan(s, '張飛受了重傷，被抬下陣去。', []), null, '別人的傷不算');
 });
 t('特技有面板效果：仁德兵馬上限、鬼謀奇襲、理財俸祿、練兵士氣', function () {

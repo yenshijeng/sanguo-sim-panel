@@ -86,7 +86,26 @@ var pieces=x[2].split(/<\/(?:p|div|span)\s*>\s*/i),par=el.parentNode;if(!par)ret
 pieces.forEach(function(pc,i){var cm=pc.match(/^\s*<(?:p|div)\b[^>]*?class=["']?([\w-]+)/i),h=pc.replace(/<[a-z][\w-]*(\s[^<>]*)?$/i,''),t=txtOf(h).trim();if(!t)return;
 var n=document.createElement(el.tagName==='SPAN'?'span':el.tagName.toLowerCase());n.className=i===0?x[1]:(cm?cm[1]:'hc-p');n.setAttribute('data-szfix','1');n.textContent=t;par.insertBefore(n,el)});
 el.setAttribute('class',nx||x[1])})})}
-function scan(){if(!ready||mpage()||!atEnd())return;try{fixAttr()}catch(e){}try{fixRaw()}catch(e){}try{storyScan()}catch(e){}
+/* 時空列的日期以面板為準：最新一則回覆的事件套用完後，AI 寫的年月日和面板不同，就把原本那行藏起來、換上面板的日期（時辰照 AI 寫的）。
+   原本那行留在原位（只是藏起來），換上的那行標成補回的，回覆指紋不變。第一次比對時記下 AI 寫錯的日期，下回合提醒 AI */
+function lastAi(){var w=welc(),all=w.all,m=all[all.length-1];return m&&!isUser(m)&&!before(m,w.el)?m:null}
+function pTime(){var t=armed&&armed.obj&&armed.obj['時間'],x=String(t||'').match(/^(.+?年)(.+?)・(.+?時)/);return x?{y:x[1],md:x[2],shi:x[3]}:null}
+function fixDate(){if(waiting||Object.keys(wait).length)return;var m=lastAi(),P=pTime();if(!m||!P)return;
+var ec=evNode(m);if(ec&&!seen[evKey(ec,m)])return;/* 這則的事件還沒交給面板套用：面板時間還是舊的，先不比 */
+var st=[].slice.call(m.querySelectorAll('.hc-st')).filter(function(e){return !e.hasAttribute('data-szfix')})[0];if(!st)return;
+var raw=st.getAttribute('data-szorig')||st.textContent||'',k=raw.search(/[｜|]/),seg=k<0?raw:raw.slice(0,k),rest=k<0?'':raw.slice(k),pa=seg.split('・');
+if(pa.length<2||!/年$/.test(pa[0].trim()))return;var ai=(pa[0].trim()+pa[1].trim()),pd=P.y+P.md;
+var cl=st.previousElementSibling&&st.previousElementSibling.getAttribute('data-szst')==='1'?st.previousElementSibling:null;
+if(ai===pd){if(cl)cl.remove();if(st.hasAttribute('data-szhide')){st.removeAttribute('data-szhide');st.style.display=''}return}
+if(!st.hasAttribute('data-szorig')){st.setAttribute('data-szorig',raw);st.setAttribute('data-sznote','上回合開頭的時空列寫成「'+pa[0].trim()+pa[1].trim()+'」，但面板時間是「'+pd+'」；日期只照面板，劇情裡過了多久要用 time 事件回報，不要自己跳日期')}
+var nt=P.y+'・'+P.md+'・'+((pa[2]||'').trim()||P.shi)+rest;
+if(!cl){cl=document.createElement(st.tagName.toLowerCase());cl.className=st.className;cl.setAttribute('data-szfix','1');cl.setAttribute('data-szst','1');st.parentNode.insertBefore(cl,st)}
+if(cl.textContent!==nt)cl.textContent=nt;if(!st.hasAttribute('data-szhide')){st.setAttribute('data-szhide','1');st.style.display='none'}}
+/* 給 AI 的格式與日期提醒：只看最新一則回覆，發送時附在「上回合更正」 */
+function aiNotes(){var m=lastAi(),n=[];if(!m)return n;var bad=[].slice.call(m.querySelectorAll('[data-szfix]')).filter(function(e){return !e.hasAttribute('data-szst')}).length;
+if(bad)n.push('上回合有'+bad+'段的 class 少了結尾引號（寫成 <p class="hc-p>），那幾段玩家會整段看不到；每個標籤的引號都要成對，寫成 <p class="hc-p">…</p>');
+var st=m.querySelector('[data-sznote]');if(st)n.push(st.getAttribute('data-sznote'));return n}
+function scan(){if(!ready||mpage()||!atEnd())return;try{fixAttr()}catch(e){}try{fixDate()}catch(e){}try{fixRaw()}catch(e){}try{storyScan()}catch(e){}
 var nodes=[].slice.call(document.querySelectorAll('pre code,.sz-ev')).filter(function(c){return !root.contains(c)});
 var w=welc(),W=w.el,F=evFrom(w.all);
 nodes.forEach(function(c){var t=c.textContent||'';if(t.indexOf(OPN)>=0)return;if(!RX.test(t)&&!((' '+(c.className||'')+' ').indexOf(' language-szs ')>=0&&/"type"\s*:/.test(t)))return;
@@ -109,7 +128,7 @@ function isDlg(t){var m0=t.match(/^[「『][^」』]*[」』]/);return (!!m0&&m0
 function parseMsg(item){var rt=bodyEl(item),out=[];
 var els=rt.querySelectorAll('p,hc-btn,hc-collapse,.hc-hr,li');
 [].forEach.call(els,function(el){var tg=el.tagName;
-if(el.closest('pre,.sz-ev,hc-form,.action-buttons,.message-actions,.thinking-panel,#sz-root'))return;
+if(el.closest('pre,.sz-ev,hc-form,.action-buttons,.message-actions,.thinking-panel,#sz-root,[data-szhide]'))return;
 if(tg!=='HC-COLLAPSE'&&el.closest('hc-collapse'))return;
 if(tg!=='HC-BTN'&&el.closest('hc-btn'))return;
 if(tg==='HC-BTN'){var t=blkTxt(el);if(t)out.push({k:'btn',s:(el.getAttribute('send')||t),t:t});return}
@@ -184,6 +203,7 @@ var CLAIM=/攻破|攻下|攻陷|拿下|奪下|擊潰|擊破|大破|大敗|全殲
 var bsHook=function(t){try{
 if(gone||typeof t!=='string'||!t.trim()||t.indexOf(OPN)>=0||!armed)return t;
 var L=loreAdd(armed,t),ob=L.obj;if(!/^\s*【/.test(t)&&CLAIM.test(t)){ob=JSON.parse(JSON.stringify(ob));ob['本回合提醒']='玩家這則訊息裡寫的戰果只是他的打算，不算已經發生。兩軍交戰、攻城：只寫到接戰前，送 foe 事件報敵情，結尾請他按【出征】，這回合不寫勝負、城破、敵將死傷，也不送 merit、fame。小行動：照五維與情勢判定，可以不成。'}
+var nn=[];try{nn=aiNotes()}catch(e){}if(nn.length){ob=JSON.parse(JSON.stringify(ob));ob['上回合更正']=(ob['上回合更正']?ob['上回合更正']+'；':'')+nn.join('；')}
 var out=t+'\n\n'+OPN+JSON.stringify(ob)+CLS+armed.tail;send({t:'consumed',lore:L.keys});wOn();return out}catch(e){return t}};
 if(typeof luna.beforeSend==='function'){luna.beforeSend(bsHook);
 /* 從修仙卡（或萬界）換過來時，舊載入器 dispose 會呼叫 beforeSend(null) 把掛鉤清掉：稍後重掛一次（已附狀態的訊息會跳過，重複掛也不會附兩次） */

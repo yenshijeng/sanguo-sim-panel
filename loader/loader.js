@@ -156,9 +156,12 @@ function ltmAttach(){if(window.LTModel)LTModel.attach({send:send,hide:function()
 if(window.LTModel)ltmAttach();else{var lm=document.createElement('script');lm.src=URL_+'loader/lt-model.js?_='+Math.floor(Date.now()/600000);lm.onload=ltmAttach;document.head.appendChild(lm)}
 window.SZS={ver:'0.2',dispose:dispose};
 try{if(window.luna){
+/* 玩家自己在訊息裡寫出戰果的字眼：附一句本回合提醒，請 AI 不要照單全收 */
+var CLAIM=/攻破|攻下|攻陷|拿下|奪下|擊潰|擊破|大破|大敗|全殲|殲滅|擊退|打退|破城|城破|入城|斬殺|斬了|陣斬|斬於|射殺|射死|殺了|燒了|燒毀|燒掉|大獲全勝|大勝|得勝|獲勝|打贏|擊敗|打敗/;
 var bsHook=function(t){try{
 if(gone||typeof t!=='string'||!t.trim()||t.indexOf(OPN)>=0||!armed)return t;
-var L=loreAdd(armed,t),out=t+'\n\n'+OPN+JSON.stringify(L.obj)+CLS+armed.tail;send({t:'consumed',lore:L.keys});wOn();return out}catch(e){return t}};
+var L=loreAdd(armed,t),ob=L.obj;if(!/^\s*【/.test(t)&&CLAIM.test(t)){ob=JSON.parse(JSON.stringify(ob));ob['本回合提醒']='玩家這則訊息裡寫的戰果只是他的打算，不算已經發生。兩軍交戰、攻城：只寫到接戰前，送 foe 事件報敵情，結尾請他按【出征】，這回合不寫勝負、城破、敵將死傷，也不送 merit、fame。小行動：照五維與情勢判定，可以不成。'}
+var out=t+'\n\n'+OPN+JSON.stringify(ob)+CLS+armed.tail;send({t:'consumed',lore:L.keys});wOn();return out}catch(e){return t}};
 if(typeof luna.beforeSend==='function'){luna.beforeSend(bsHook);
 /* 從修仙卡（或萬界）換過來時，舊載入器 dispose 會呼叫 beforeSend(null) 把掛鉤清掉：稍後重掛一次（已附狀態的訊息會跳過，重複掛也不會附兩次） */
 [1500,4000].forEach(function(ms){setTimeout(function(){try{if(!gone&&window.luna===L0)luna.beforeSend(bsHook)}catch(e){}},ms)})}

@@ -46,14 +46,16 @@ if(!keep)setOpen(false);return '已填入輸入框，請按送出'}
 var RX=/"protocol"\s*:\s*"lizhi\/v1"/;
 function mpage(){return !!(window.LTModel&&LTModel.busyPage())||location.pathname.indexOf('modelSelect')>=0}
 function evNode(m){var a=[].slice.call(m.querySelectorAll('pre code,.sz-ev'));for(var i=0;i<a.length;i++){var c=a[i],t=c.textContent||'';if(t.indexOf(OPN)>=0)continue;if(RX.test(t)||((' '+(c.className||'')+' ').indexOf(' language-szs ')>=0&&/"type"\s*:/.test(t)))return c}return null}
-function evKeyOld(c,mm){var t=c.textContent||'',hd=mm?(mm.textContent||'').replace(/\s+/g,'').slice(0,160):'';return djb(t)+':'+t.length+':'+djb(hd)}
+function evKeyOld(c,mm){var t=c.textContent||'',hd=mm?rawTxt(mm).replace(/\s+/g,'').slice(0,160):'';return djb(t)+':'+t.length+':'+djb(hd)}
 /* 回覆的穩定指紋：事件內容＋正文裡的一段中文字。換模板、版面規則、markdown 或多出名字標籤時，用「這段中文字還在正文裡」認出是同一則回覆 */
 var SIGK='sz.embed.sig.v1',sigs=[];try{sigs=JSON.parse(lg(SIGK)||'[]')||[]}catch(e){sigs=[]}
 /* 正文容器：電腦版 .message-bubble，手機版 .msg-content-wrap（手機版外層還有卡名與按鈕文字） */
 var TBAR='複製重新生成'+'上下文用量';function bodyEl(m){return m.querySelector('.message-bubble')||m.querySelector('.msg-content-wrap')||m}
 /* 看得見的文字。手機版不在畫面上的訊息 innerText 是空字串（content-visibility:auto），所以自己走訪節點：略過隱藏的元素，區塊之間換行。內容沒變就用上次的結果 */
 var vtC=new WeakMap();function vtxt(el){var raw=el.textContent||'',h=vtC.get(el);if(h&&h[0]===raw)return h[1];var t='';(function w(n){if(n.nodeType===3){t+=n.nodeValue;return}if(n.nodeType!==1)return;var g=n.tagName;if(g==='BR'){t+='\n';return}if(g==='SCRIPT'||g==='STYLE')return;var d=window.getComputedStyle(n).display;if(d==='none')return;var k=d!=='contents'&&d.indexOf('inline')!==0;if(k)t+='\n';for(var c=n.firstChild;c;c=c.nextSibling)w(c);if(k)t+='\n'})(el);t=t.replace(/[ \t]*\n\s*/g,'\n').trim();vtC.set(el,[raw,t]);return t}
-function cjkAll(m,skip,whole){if(!m)return '';var b=whole?(m.querySelector('.message-bubble')||m):bodyEl(m),t='';(function w(n){if(n===skip)return;if(n.nodeType===3){t+=n.nodeValue;return}if(n.nodeType!==1)return;if(n.matches&&n.matches('pre,.sz-ev,.thinking-panel,.message-actions,.action-buttons'))return;for(var c=n.firstChild;c;c=c.nextSibling)w(c)})(b);return (t.match(/[\u3400-\u9fff]/g)||[]).join('')}
+function cjkAll(m,skip,whole){if(!m)return '';var b=whole?(m.querySelector('.message-bubble')||m):bodyEl(m),t='';(function w(n){if(n===skip)return;if(n.nodeType===3){t+=n.nodeValue;return}if(n.nodeType!==1)return;if(n.matches&&n.matches('pre,.sz-ev,.thinking-panel,.message-actions,.action-buttons,[data-szfix]'))return;for(var c=n.firstChild;c;c=c.nextSibling)w(c)})(b);return (t.match(/[\u3400-\u9fff]/g)||[]).join('')}
+/* 指紋一律不算載入器補回的段落（[data-szfix]），補段落前後同一則回覆的指紋不變，事件不會被當成新的再套一次 */
+function rawTxt(m){if(!m.querySelector('[data-szfix]'))return m.textContent||'';var k=m.cloneNode(true);[].slice.call(k.querySelectorAll('[data-szfix]')).forEach(function(e){e.remove()});return k.textContent||''}
 function evInfo(c,mm){var t=(c.textContent||'').replace(/\s+/g,''),eh=djb(t)+':'+t.length,all=cjkAll(mm,c),old=cjkAll(mm,c,1);/* old：這次修正之前的取法，認得更新前在手機記下的指紋 */for(var i=sigs.length-1;i>=0;i--){var g=sigs[i];if(g[1]===eh&&g[2]&&(all.indexOf(g[2])>=0||old.indexOf(g[2])>=0||(all&&g[2].indexOf(all+TBAR)>=0))){if(all.indexOf(g[2])<0)sigPut({k:g[0],eh:eh,smp:all.length>60?all.slice(20,60):all});return {k:g[0]}}}var smp=all.length>60?all.slice(20,60):all;return {k:'k2:'+eh+':'+djb(smp),eh:eh,smp:smp}}
 function evKey(c,mm){return evInfo(c,mm).k}
 function sigPut(x){if(!x.eh)return;sigs.push([x.k,x.eh,x.smp]);if(sigs.length>300)sigs.splice(0,sigs.length-300);ls(SIGK,JSON.stringify(sigs))}

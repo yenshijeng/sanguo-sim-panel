@@ -1565,7 +1565,7 @@
         var pre = RW.snap(), x = E.promote(S, track); closeModal(); $('mBody').onclick = null;
         if (!x) return;
         toast(x.ok ? '升遷成功！' : '這次沒能升上');
-        act('【升遷】求升' + x.target + '（成功率' + x.rate + '%）：' + (x.ok ? '成功，就任' + x.office : '沒有成功') + '。期間天下大事：' + firedTxt(x.fired) + '請描寫打點、等候與結果，不改變結果；官職、功績與時間面板已算好。', pre, ['time', 'merit']);
+        act('【升遷】求升' + x.target + '（成功率' + x.rate + '%）：' + (x.ok ? '成功，就任' + x.office : '沒有成功') + '。期間天下大事：' + firedTxt(x.fired) + '請描寫打點、等候與結果，不改變結果；官職、功績與時間面板已算好。', pre, ['time', 'merit', 'offer']);
       };
     }
     draw();

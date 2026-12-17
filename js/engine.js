@@ -593,6 +593,8 @@ XX.engine = (function () {
           break;
         case 'offer':
           if (!e.post && e.kind !== '投效') break;
+          /* AI 偶爾把玩家自己當成授官的人（升遷成功後又送一筆 offer），接受了主公就變成自己 */
+          if (e.from && s.player.name && String(e.from).indexOf(s.player.name) >= 0) { log(s, '（略過一筆來自玩家自己的' + (e.kind || '授官') + '）'); break; }
           s.pending.push({ kind: 'offer', e: { from: String(e.from || '').slice(0, 20), kind: String(e.kind || '授官'), post: String(e.post || '').slice(0, 20), note: String(e.note || '').slice(0, 80) } });
           break;
         case 'quest':
@@ -667,7 +669,7 @@ XX.engine = (function () {
       /* 新職比現在低：官階與官職不變，以原職兼領（接受招攬不該被降級） */
       if (e.post && !low) { s.office = e.post; s.rank = t; }
       if ((e.kind === '招攬' || e.kind === '投效') && e.from) {
-        s.lord = e.from; var q = npc(s, e.from); if (q && q.rel !== '結義' && q.rel !== '夫妻') q.rel = '主從';
+        if (e.from !== s.player.name) s.lord = e.from; var q = npc(s, e.from); if (q && q.rel !== '結義' && q.rel !== '夫妻') q.rel = '主從';
       } else if (!s.lord && e.from) s.lord = e.from;
       s.fails = 0;
       if (low) {
@@ -944,6 +946,7 @@ XX.engine = (function () {
     var o = {
       '我': p.name + '/' + p.gender + '/' + s.life.age + '歲' + (p.ident ? '/' + p.ident : ''),
       '五維': STATS().map(function (k) { return k + st[k]; }).join(' '),
+      '五維刻度': '30常人，50合格，65一郡之才，75一州之選，85名將名臣，95以上冠絕一時（呂布武力約100，關羽、張飛約97，趙雲約96）；人物評價與單挑強弱照這個刻度，不要誇大玩家',
       '特技': (p.trait || '無') + (p.traitDesc ? '：' + p.traitDesc : ''),
       '官職': rankLabel(s) + '（' + rankName(s.rank) + '）',
       '主公': s.lord || '無',

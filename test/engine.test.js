@@ -207,6 +207,11 @@ t('接受比現在低的官職不會降級，改成以原職兼領', function ()
   assert.strictEqual(s.rank, 6); assert.strictEqual(s.office, '太守'); assert.strictEqual(s.lord, '談文擢');
   assert.ok(/兼領/.test(msg), msg);
 });
+t('來自玩家自己的 offer 會被略過，主公不會變成自己', function () {
+  var s = fresh(); var me = s.player.name, n0 = s.pending.length;
+  E.apply(s, [{ type: 'offer', from: me, kind: '授官', post: '中郎將' }]);
+  assert.strictEqual(s.pending.length, n0); assert.notStrictEqual(s.lord, me);
+});
 t('出征：大戰不在時間窗內就不能參加', function () {
   var s = fresh(); s.troops = 300;
   assert.ok(!E.warsOpen(s).some(function (w) { return w.id === 't200d'; }));

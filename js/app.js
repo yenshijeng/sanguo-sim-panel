@@ -1625,7 +1625,7 @@
     function draw() {
       var o = opt(), pl = E.battlePlan(S, o), w = st.war ? XX.WARS[st.war] : null, ow = wars.filter(function (x) { return x.id === st.war; })[0];
       var h = '<h3>⚔ 出征</h3><p class="small">率兵 ' + S.troops + ' 人（統率 ' + S.player.stats['統率'] + '、武力 ' + S.player.stats['武力'] + '、士氣 ' + pl.morale +
-        (S.player.trait && S.player.trait !== '無' ? '、特技' + esc(S.player.trait) : '') + '）。勝負、傷亡、功績由面板判定，AI 只負責演出。什麼時候用：劇情寫到兩軍對峙（右欄會出現「兩軍對峙」卡），或演義大戰正在開打。小打小鬧、單挑直接在劇情裡寫就好。演義大戰會花一個月；自訂戰事看雙方兵力，百人以下一兩日，千人以上一個月。</p>';
+        (S.player.trait && S.player.trait !== '無' ? '、特技' + esc(S.player.trait) : '') + '）。勝負、傷亡、功績由面板判定，AI 只負責演出。什麼時候用：劇情寫到兩軍對峙（右欄會出現「兩軍對峙」卡），或演義大戰正在開打。小打小鬧、單挑直接在劇情裡寫就好。演義大戰會花一個月；其他戰事看雙方兵力，百人以下一兩日，千人以上一個月；兵力差三倍以上會快很多。</p>';
       if (wars.length) {
         h += '<div class="fld"><label>戰事</label><div class="chips col">' + wars.map(function (x) {
           return chip('bwar', x.id, st.war === x.id, '演義大戰：' + esc(x.ev.name) + ' <small>' + esc(E.dateLabel(x.ev.y, x.ev.m)) + '・' + esc(x.ev.where) +

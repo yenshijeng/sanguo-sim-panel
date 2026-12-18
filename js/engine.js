@@ -1117,13 +1117,16 @@ XX.engine = (function () {
     var P = Math.pow(Math.max(1, n), 0.85) * (0.4 + st['統率'] / 100) * (0.8 + st['武力'] / 250) * (0.6 + mo / 250) * tm * ter(1) * (1 + (fx.mil || 0) / 100);
     var E = Math.pow(Math.max(1, foe.n), 0.85) * (0.4 + foe.tong / 100) * (0.8 + foe.wu / 250) * (0.6 + 60 / 250) * ter(0);
     var p = Math.pow(P, 1.6) / (Math.pow(P, 1.6) + Math.pow(E, 1.6));
-    return { P: P, E: E, p: clamp(p, 0.05, 0.95), t: t, tac: tac, foe: foe, war: war, n: n, morale: mo };
+    /* 勝算上下限看兵力比：一般 5%～95%，五倍 2%～98%，十倍以上且本來就有 95% 的必勝（反過來最低 1%）。演義大戰固定 5%～95% */
+    var odds = war ? 1 : n / Math.max(1, foe.n), lo = odds <= 0.1 ? 0.01 : odds <= 0.2 ? 0.02 : 0.05, hi = odds >= 5 ? 0.98 : 0.95;
+    p = odds >= 10 && p >= 0.95 ? 1 : clamp(p, lo, hi);
+    return { P: P, E: E, p: p, odds: odds, t: t, tac: tac, foe: foe, war: war, n: n, morale: mo };
   }
   function rr(a, b) { return a + rnd() * (b - a); }
-  /* 合戰耗時（日）：看雙方總兵力。演義大戰一律一個月；百人以下一兩日，千人以上一個月 */
+  /* 合戰耗時（日）：看雙方總兵力，千人以上一個月；兵力差三倍以上只看兵少的一方（大軍掃蕩小股敵人很快）。演義大戰一律一個月 */
   function battleDays(n, foeN, war) {
     if (war) return 30;
-    var tot = (n || 0) + (foeN || 0);
+    var a = Math.min(n || 0, foeN || 0), b = Math.max(n || 0, foeN || 0), tot = b >= 3 * a ? 2 * a : a + b;
     return tot <= 50 ? 1 : tot <= 100 ? 2 : tot <= 300 ? 5 : tot <= 600 ? 10 : tot < 1000 ? 15 : 30;
   }
   function daysLabel(d) { return d >= 30 ? '一個月' : d === 15 ? '半個月' : d + '日'; }
@@ -1138,7 +1141,17 @@ XX.engine = (function () {
     var lossR = [[0.03, 0.08], [0.08, 0.16], [0.15, 0.3], [0.3, 0.55]][g], foeR = [[0.3, 0.5], [0.15, 0.25], [0.08, 0.15], [0.03, 0.08]][g];
     var fx = traitFx(s), lm = (pl.tac === 'hold' ? 0.7 * (fx.lossHold || 1) : pl.tac === 'charge' ? 1.25 : 1) * (fx.loss || 1);
     var loss = Math.min(s.troops, Math.round(s.troops * rr(lossR[0], lossR[1]) * lm));
-    var foeLoss = Math.round(pl.foe.n * rr(foeR[0], foeR[1]) * (pl.tac === 'charge' ? 1.2 : 1));
+    var fr = rr(foeR[0], foeR[1]) * (pl.tac === 'charge' ? 1.2 : 1);
+    /* 兵多打贏兵少：敵軍跑不掉，折損（含潰散、被俘）隨兵力比升到九成 */
+    if (win && pl.odds > 1) fr += (0.9 - fr) * clamp((pl.odds - 1) / 9, 0, 1);
+    var foeLoss = Math.round(pl.foe.n * fr);
+    /* 傷亡受對手人數限制：五十人殺不了上百人。兵力相當時這個上限碰不到 */
+    if (!pl.war) {
+      var kill = [0.12, 0.25, 0.5, 0.9];
+      loss = Math.min(loss, Math.round(pl.foe.n * kill[g] * rr(0.85, 1)));
+      if (!win) foeLoss = Math.min(foeLoss, Math.round(pl.n * kill[3 - g] * rr(0.85, 1)));
+    }
+    var easy = !pl.war && win && pl.odds >= 10;   /* 懸殊的仗：沒有能力成長，士氣小漲，本人少受傷 */
     /* 功績看戰果、以寡擊眾、規模（敵軍不到這個官階兵馬上限三成就打折；演義大戰不打折） */
     var base = Math.max(30, needMerit(s)), scale = clamp(Math.sqrt(pl.foe.n / Math.max(1, s.troops)), 0.5, 1.6);
     var size = pl.war ? 1 : clamp(pl.foe.n / (troopCap(s) * 0.3), 0.1, 1);
@@ -1148,12 +1161,13 @@ XX.engine = (function () {
     if (size < 0.3 && fame > 1) fame = 1;
     var mo0 = morale(s);
     s.troops -= loss; s.merit += merit; s.fame = Math.max(0, s.fame + fame);
-    s.morale = clamp(mo0 + Math.round([12, 6, -10, -20][g] * (g >= 2 && fx.grit ? 0.5 : 1)), 10, 100);
+    s.morale = clamp(mo0 + Math.round((easy ? 3 : [12, 6, -10, -20][g]) * (g >= 2 && fx.grit ? 0.5 : 1)), 10, 100);
     /* 一場仗最多一項有長進：衝陣練武力，奇襲得手練智力，其餘練統率；而且不是每次都有（見 gainExp） */
     var exps = [], es = pl.tac === 'charge' ? '武力' : pl.tac === 'raid' && win ? '智力' : win || rnd() < 0.4 ? '統率' : '';
-    if (es) { var a = gainExp(s, es); if (a) exps.push(es + '+' + a); }
+    if (es && !easy) { var a = gainExp(s, es); if (a) exps.push(es + '+' + a); }
     /* 本人傷勢 */
     var hurt = '', died = false, hp = [0.1, 0.18, 0.35, 0.55][g] + (pl.tac === 'charge' ? 0.12 : 0) - (st['武力'] - 50) / 500;
+    if (easy) hp *= 0.3;
     if (rnd() < hp) {
       var r2 = rnd(), nv = g === 3 ? (r2 < 0.12 ? 3 : r2 < 0.55 ? 2 : 1) : g === 2 ? (r2 < 0.3 ? 2 : 1) : (r2 < 0.15 ? 2 : 1);
       var cur = HURT.indexOf(s.hurt); if (cur < 0) cur = 0;

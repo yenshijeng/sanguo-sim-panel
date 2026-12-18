@@ -406,6 +406,21 @@ t('出征：小衝突只花一兩日，千人以上一個月', function () {
   assert.strictEqual(E.battleDays(20, 25), 1); assert.strictEqual(E.battleDays(300, 300), 10); assert.strictEqual(E.battleDays(400, 400), 15);
   assert.strictEqual(E.battleDays(600, 600), 30); assert.strictEqual(E.battleDays(16, 0, true), 30);
 });
+t('出征：1000 打 50 必勝、折損很少、兩日打完；兵力相當時照舊', function () {
+  var foe = { name: '羌人哨騎', n: 50, tong: 55, wu: 55 }, mx = 0, mn = 99;
+  for (var i = 0; i < 300; i++) {
+    var s = fresh(); s.troops = 1000; s.player.stats['統率'] = 70; s.player.stats['武力'] = 70;
+    var r = E.battle(s, { foe: foe, t: '山地', tac: ['front', 'raid', 'hold', 'charge'][i % 4] });
+    assert.ok(r.win && r.p === 100 && r.days === 2 && !r.exps.length); mx = Math.max(mx, r.loss); mn = Math.min(mn, r.foeLoss);
+    assert.ok(r.foeLoss <= 50 && r.loss < r.foeLoss);
+  }
+  assert.ok(mx <= 13 && mn >= 40, mx + '/' + mn);
+  for (i = 0; i < 300; i++) {
+    s = fresh(); s.troops = 50; r = E.battle(s, { foe: { name: '賊', n: 1000, tong: 55, wu: 55 } });
+    assert.ok(r.p >= 1 && r.p <= 5); if (!r.win) assert.ok(r.foeLoss <= 13, '五十人殺不了上百人');
+  }
+  s = fresh(); s.troops = 500; assert.ok(E.battlePlan(s, { foe: { name: '賊', n: 500, tong: 1, wu: 1 } }).p <= 0.95);
+});
 t('升遷：回傳期間觸發的天下大事', function () {
   var s = fresh(); s.time.month = 2; s.merit = E.needMerit(s);
   var r = E.promote(s); assert.ok(r && Array.isArray(r.fired));

@@ -526,6 +526,18 @@ t('小修：豪族商家起始錢有下限，其他勢力照出身的一半', fu
 });
 
 /* ---------- 開始畫面：模型提醒 ---------- */
+t('劇情對帳：兵力是0時，劇情撥了兵沒送事件也會跳卡；AI 會收到兵力提醒', function () {
+  var s = fresh(); s.rank = 2; s.troops = 0; s.pending = []; s.syncNo = {};
+  assert.ok(/troops 事件/.test(E.compact(s)['兵力提醒'] || ''), '兵力0時附提醒');
+  var it = E.syncScan(s, '皇甫嵩道：「破羌營撥給你一千人，明日點卯。」', ['time']);
+  assert.ok(it && it[0].k === 'troops' && it[0].to === 1000, '撥給你一千人');
+  var i = s.pending.length - 1; E.resolvePending(s, i, true); assert.strictEqual(s.troops, 1000);
+  assert.ok(!E.compact(s)['兵力提醒'], '有兵後不再提醒');
+  s = fresh(); s.rank = 2; s.troops = 0; s.pending = []; s.syncNo = {};
+  it = E.syncScan(s, '你麾下八百騎都是涼州子弟。', ['time']); assert.ok(it && it[0].to === 800, '你麾下八百騎');
+  s = fresh(); s.rank = 2; s.troops = 0; s.pending = []; s.syncNo = {};
+  assert.strictEqual(E.syncScan(s, '羌人撥了三千騎在山口。', ['time']), null, '敵方的數字不算');
+});
 t('開始畫面：推薦清單有省點數的，平台預設不算省點數', function () {
   assert.ok(XX.MODEL_REC.length >= 3 && XX.MODEL_REC.some(function (r) { return r.cheap; }));
   XX.MODEL_REC.forEach(function (r) { assert.ok(r.family && r.line && r.note, JSON.stringify(r)); });

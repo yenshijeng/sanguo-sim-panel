@@ -854,7 +854,8 @@ XX.engine = (function () {
     return total + sec + num;
   }
   var RX_NUM = '([0-9]+|[零〇一二兩三四五六七八九十百千萬]+)';
-  var RX_TROOP = new RegExp('(咱們這|我們這|這些|這|還有|還剩|剩下|只剩|剩|尚存|收攏了?|清點下來|清點後|點檢下來|現有|共有|一共)(約|大約|將近|不到|不足|足足|只有)?' + RX_NUM + '(多|餘|來|幾)?(個|名)?(人|兵|騎|弟兄|號人)', 'g');
+  var RX_GRANT = /^(撥給你|撥你|交給你|交你|歸你|你麾下|你帳下|你手下|你部下|你本部|你統領|你率領|你領著|你帶著|你手上有|你手裡有)/;
+  var RX_TROOP = new RegExp('(撥給你|撥你|交給你|交你|歸你|你麾下|你帳下|你手下|你部下|你本部|你統領|你率領|你領著|你帶著|你手上有|你手裡有|咱們這|我們這|這些|這|還有|還剩|剩下|只剩|剩|尚存|收攏了?|清點下來|清點後|點檢下來|現有|共有|一共)(約|大約|將近|不到|不足|足足|只有)?' + RX_NUM + '(多|餘|來|幾)?(個|名)?(人|兵|騎|弟兄|號人)', 'g');
   var RX_OWN = /名冊|點名|點完|點過|清點|點檢|列隊|集合|弟兄|部下|麾下|手下|本部|我部|你部|咱們|我們|人馬|部曲|義勇|鄉勇|私兵|親兵|你手|我手|你的兵|我的兵/;
   var RX_FOE = /賊|敵|黃巾|對方|他們|守軍|叛軍|羌|胡|官軍那邊/;
   var HURT_RX = [
@@ -871,14 +872,15 @@ XX.engine = (function () {
     var items = [], no = s.syncNo || {}, m, last = null;
     /* 這回合 AI 送了折損（待確認卡），就拿確認後的數字比；面板代算過（出征等）或送了別的兵馬事件就不比 */
     var pend = s.pending.filter(function (p) { return p.kind === 'troops' && p.e.n < 0; }), after = s.troops + pend.reduce(function (t, p) { return t + p.e.n; }, 0);
-    if ((skip.indexOf('troops') < 0 || pend.length) && s.troops > 0) {
+    if ((skip.indexOf('troops') < 0 || pend.length) && (s.troops > 0 || troopCap(s) > 0)) {
       RX_TROOP.lastIndex = 0;
       /* 本部的線索：帶兵相關字眼，或旁人稱呼玩家的官銜、名字（「都尉，這四百八十多人裡…」） */
       var title = String(s.office || '').replace(/（[^）]*）|\([^)]*\)/g, '').trim(), hint = [s.player && s.player.name, title.length >= 2 && title.length <= 6 ? title : ''].filter(Boolean);
       var ownRx = hint.length ? new RegExp(RX_OWN.source + '|' + hint.join('|')) : RX_OWN;
       while ((m = RX_TROOP.exec(text))) {
         var win = text.slice(Math.max(0, m.index - 40), m.index), near = text.slice(Math.max(0, m.index - 12), m.index), n = parseCn(m[3]);
-        if (!ownRx.test(win) || RX_FOE.test(near) || !(n >= 5) || n > troopCap(s) * 2) continue;
+        var gr = RX_GRANT.test(m[1]);   /* 撥給你、你麾下：明講是玩家的，不看前文（「破羌營撥給你一千人」的羌不是敵方） */
+        if (!(gr || ownRx.test(win)) || (!gr && RX_FOE.test(near)) || !(n >= 5) || n > troopCap(s) * 2) continue;
         last = { n: n, q: text.slice(Math.max(0, m.index - 16), m.index + m[0].length) };
       }
       if (last && Math.abs(last.n - after) >= Math.max(10, Math.round(after * 0.03)) && no.troops !== last.n)
@@ -1204,6 +1206,7 @@ XX.engine = (function () {
       o['背景規則'] = '背景是玩家自述的過去，只當人物來歷與動機，不改世界書年表與名人行程；生平提到的名人只算傳聞或一面之緣，對方未必記得；有字時，敬重玩家的人稱字，上對下或無禮才直呼其名；志向只影響劇情給的機會，不替玩家做決定';
     }
     o['傷勢規則'] = '本人傷勢以面板為準（無→輕傷→重傷→瀕死）。劇情裡受傷送 hurt；劇情花了時間醫治、靜養而好轉時，也要送 hurt 寫出好轉後的等級（例如臥床一月、能下床走動，瀕死→重傷）；面板也會每三個月自然好一級。瀕死時不能上陣、研習，只能養傷。';
+    if (!s.troops && troopCap(s) > 0) o['兵力提醒'] = '玩家現在沒有部下（面板兵力0，這個官階最多可帶' + troopCap(s) + '人）。劇情裡上司撥兵、接管營伍、募兵、收編時，一定要送 troops 事件（n 是撥給或募到的人數），不然面板兵力一直是0；只寫在正文不算';
     o['合戰規則'] = '正式合戰（兩軍交鋒、攻城守城、參加大戰）只由玩家按【出征】、由面板判定勝負與傷亡；劇情裡的大軍交戰寫到兩軍對峙、準備就緒為止，不得自行寫出勝負，也不要用 troops、merit 記大戰的傷亡與戰功；寫到對峙時送 foe 事件報敵情：{"type":"foe","name":"敵軍名","lead":"主將","n":兵數,"q":"烏合|尋常|精銳|名將"}，兵數與成色照劇情實寫，不要為了讓玩家好打而寫少；單挑、陣前交手、與有名有姓的武人動手，同樣不得自行寫勝負：寫到雙方擺開架式為止，送 {"type":"duel","name":"對手名","wu":對手武力,"n":對手人數}，由玩家在面板選應戰或避戰、面板判定，下一回合再照結果寫；對手武力照五維刻度實寫，名將不要寫弱；鬥毆、追捕、對付無名小卒這類小衝突照常描寫，本人傷勢用 hurt，零星折損可用 troops 負數，照五維與情勢判定、可以失敗；玩家在訊息裡自己寫出的戰果（攻破、擊潰、斬將、燒糧得手、接應入城之類）只是他的打算，不是已經發生的事：是兩軍交戰或攻城就只寫到接戰前、送 foe 事件、請他按【出征】，是小行動就照五維與情勢判定，可以失敗；演義裡的城破與名人生死只在面板通知天下大事時發生，不因玩家一句話提前';
     var hc = cityOf(s.place); if (hc) o['所在城'] = cityLabel(hc, s) + '（' + hc.t + '，屬' + (ownersAt(s.time.year, s.time.month)[hc.id] || '漢') + '）';
     if (s.world.news && s.world.news.length) o['近來天下事'] = s.world.news.slice(-4);

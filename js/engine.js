@@ -1126,7 +1126,11 @@ XX.engine = (function () {
     /* 輕騎遇上兩倍以上的兵力不會硬拚，正面打只能趕跑；奇襲設伏才截得住，看智力、地形與特技。攻城時跑不了 */
     var flee = !war && isLight(foe) && odds >= 2 && t !== '城池（攻）';
     var trap = !flee || tac !== 'raid' ? 0 : clamp(0.4 + (st['智力'] - 50) / 100 + (wet ? 0.15 : 0) + (fx.raid || 0) + (s.player.trait === '騎射' ? 0.15 : 0), 0.15, 0.9);
-    return { P: P, E: E, p: p, odds: odds, flee: flee, trap: trap, t: t, tac: tac, foe: foe, war: war, n: n, morale: mo };
+    /* 兵力十倍以上（必勝）：打不起來，敵軍不是逃就是降。yld＝投降的機會：越是烏合越肯降，精銳名將寧可走；
+       奇襲包抄、看玩家魅力都會提高。輕騎馬快，只有被奇襲截住才會降 */
+    var over = !war && odds >= 10 && p === 1;
+    var yld = !over ? 0 : flee ? trap : clamp(0.5 + (52 - foe.tong) / 80 + (st['魅力'] - 50) / 200 + (tac === 'raid' ? 0.3 : 0), 0.05, 0.95);
+    return { P: P, E: E, p: p, odds: odds, over: over, yld: yld, flee: flee, trap: trap, t: t, tac: tac, foe: foe, war: war, n: n, morale: mo };
   }
   function rr(a, b) { return a + rnd() * (b - a); }
   /* 合戰耗時（日）：看雙方總兵力，千人以上一個月；兵力差三倍以上只看兵少的一方（大軍掃蕩小股敵人很快）。演義大戰一律一個月 */
@@ -1152,22 +1156,24 @@ XX.engine = (function () {
     if (win && pl.odds > 1) fr += (0.9 - fr) * clamp((pl.odds - 1) / 9, 0, 1);
     var foeLoss = Math.round(pl.foe.n * fr);
     /* 輕騎跑掉了：只截下落後的一兩成，我軍也幾乎沒有傷亡 */
-    var fled = win && pl.flee && rnd() >= pl.trap;
-    if (fled) { grade = '擊退'; foeLoss = Math.round(pl.foe.n * rr(0.08, 0.2)); loss = Math.min(loss, Math.round(pl.foe.n * rr(0.01, 0.05))); }
+    var fled = win && !pl.over && pl.flee && rnd() >= pl.trap, gone = '';
+    if (pl.over) { g = 0; gone = rnd() < pl.yld ? '降' : '逃'; grade = gone === '降' ? '敵軍不戰而降' : '敵軍不戰而逃'; loss = 0; foeLoss = 0; }
+    else if (fled) { grade = '擊退'; foeLoss = Math.round(pl.foe.n * rr(0.08, 0.2)); loss = Math.min(loss, Math.round(pl.foe.n * rr(0.01, 0.05))); }
     /* 傷亡受對手人數限制：五十人殺不了上百人。兵力相當時這個上限碰不到 */
-    if (!pl.war) {
+    if (!pl.war && !gone) {
       var kill = [0.12, 0.25, 0.5, 0.9];
       loss = Math.min(loss, Math.round(pl.foe.n * kill[g] * rr(0.85, 1)));
       if (!win) foeLoss = Math.min(foeLoss, Math.round(pl.n * kill[3 - g] * rr(0.85, 1)));
     }
-    var easy = fled || (!pl.war && win && pl.odds >= 10);   /* 懸殊的仗：沒有能力成長，士氣小漲，本人少受傷 */
+    var easy = fled || !!gone;   /* 沒有真正打起來：沒有能力成長，士氣小漲，本人少受傷（不戰則不會受傷） */
     /* 功績看戰果、以寡擊眾、規模（敵軍不到這個官階兵馬上限三成就打折；演義大戰不打折） */
     var base = Math.max(30, needMerit(s)), scale = clamp(Math.sqrt(pl.foe.n / Math.max(1, s.troops)), 0.5, 1.6);
     var size = pl.war ? 1 : clamp(pl.foe.n / (troopCap(s) * 0.3), 0.1, 1);
-    var merit = Math.round(base * [0.6, 0.35, 0.08, 0][g] * scale * size * (pl.war ? 1.2 : 1) * (pl.tac === 'hold' ? 0.8 : 1) * (fled ? 0.4 : 1)) + (pl.war && big ? Math.round(base * 0.2) : 0);
+    var merit = Math.round(base * [0.6, 0.35, 0.08, 0][g] * scale * size * (pl.war ? 1.2 : 1) * (pl.tac === 'hold' ? 0.8 : 1) * (fled ? 0.4 : gone === '逃' ? 0.2 : 1)) + (pl.war && big ? Math.round(base * 0.2) : 0);
     merit = Math.min(merit, Math.round(base * 1.2));
     var fame = pl.war ? [6, 3, 0, -2][g] + (big ? 2 : 0) : [3, 1, 0, -2][g];
     if (size < 0.3 && fame > 1) fame = 1;
+    if (gone === '逃') fame = 0;
     var mo0 = morale(s);
     s.troops -= loss; s.merit += merit; s.fame = Math.max(0, s.fame + fame);
     s.morale = clamp(mo0 + Math.round((easy ? 3 : [12, 6, -10, -20][g]) * (g >= 2 && fx.grit ? 0.5 : 1)), 10, 100);
@@ -1176,7 +1182,7 @@ XX.engine = (function () {
     if (es && !easy) { var a = gainExp(s, es); if (a) exps.push(es + '+' + a); }
     /* 本人傷勢 */
     var hurt = '', died = false, hp = [0.1, 0.18, 0.35, 0.55][g] + (pl.tac === 'charge' ? 0.12 : 0) - (st['武力'] - 50) / 500;
-    if (easy) hp *= 0.3;
+    if (easy) hp *= gone ? 0 : 0.3;
     if (rnd() < hp) {
       var r2 = rnd(), nv = g === 3 ? (r2 < 0.12 ? 3 : r2 < 0.55 ? 2 : 1) : g === 2 ? (r2 < 0.3 ? 2 : 1) : (r2 < 0.15 ? 2 : 1);
       var cur = HURT.indexOf(s.hurt); if (cur < 0) cur = 0;
@@ -1184,6 +1190,7 @@ XX.engine = (function () {
       if (lv >= 4) { died = true; die(s, '戰死於' + (opt.where || s.place || '沙場')); }
       else { s.hurt = HURT[lv]; hurt = HURT[lv]; }
     }
+    if (gone === '降') s.pending.push({ kind: 'troops', e: { n: pl.foe.n, why: pl.foe.name + '不戰而降' } });   /* 降兵收不收由玩家決定 */
     if (!pl.war) delete s.foe;   /* 劇情給的敵情打完就用掉 */
     var where = opt.where || s.place || '';
     var wname = pl.war ? XX.TIMELINE.filter(function (e) { return e.id === pl.war.id; })[0].name : '';
@@ -1193,9 +1200,9 @@ XX.engine = (function () {
     log(s, '出征' + (wname ? '「' + wname + '」' : '') + '：率' + pl.n + '人迎戰' + pl.foe.name + '（約' + pl.foe.n + '人），' + grade +
       (pl.war ? '；大局' + (big ? pl.war.me.name : pl.war.them.name) + '得勝' : '') + '。折損' + loss + '，功績+' + merit + (fame ? '，名望' + (fame > 0 ? '+' : '') + fame : '') + (hurt ? '，本人' + hurt : '') + '。');
     if (pl.war) log(s, asHist ? '年表「' + wname + '」的大局與演義相同，屆時照常發生。' : '年表「' + wname + '」因你參戰，前提已破，屆時不照演義發生。');
-    var days = battleDays(pl.n, pl.foe.n, pl.war), fired = died ? [] : days >= 30 ? advance(s, 'month', 1) : advance(s, 'day', days);
+    var days = gone ? 1 : battleDays(pl.n, pl.foe.n, pl.war), fired = died ? [] : days >= 30 ? advance(s, 'month', 1) : advance(s, 'day', days);
     return {
-      days: days, dur: daysLabel(days), grade: grade, win: win, fled: fled ? Math.max(0, pl.foe.n - foeLoss) : 0, p: Math.round(pl.p * 100), t: pl.t, tac: pl.tac, n: pl.n, loss: loss, left: s.troops, foe: pl.foe, foeLoss: foeLoss,
+      days: days, dur: daysLabel(days), grade: grade, win: win, gone: gone, fled: fled ? Math.max(0, pl.foe.n - foeLoss) : 0, p: Math.round(pl.p * 100), t: pl.t, tac: pl.tac, n: pl.n, loss: loss, left: s.troops, foe: pl.foe, foeLoss: foeLoss,
       merit: merit, fame: fame, hurt: hurt, died: died, morale: [mo0, s.morale], exps: exps, where: where, fired: fired,
       war: pl.war ? { id: pl.war.id, name: wname, me: pl.war.me, them: pl.war.them, won: big, broken: !asHist } : null
     };

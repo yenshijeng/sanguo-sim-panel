@@ -406,15 +406,15 @@ t('出征：小衝突只花一兩日，千人以上一個月', function () {
   assert.strictEqual(E.battleDays(20, 25), 1); assert.strictEqual(E.battleDays(300, 300), 10); assert.strictEqual(E.battleDays(400, 400), 15);
   assert.strictEqual(E.battleDays(600, 600), 30); assert.strictEqual(E.battleDays(16, 0, true), 30);
 });
-t('出征：1000 打 50 必勝、折損很少、兩日打完；兵力相當時照舊', function () {
+t('出征：400 打 50 折損很少、兩日打完；以少打多殺不了多少人', function () {
   var foe = { name: '羌人山寨', n: 50, tong: 55, wu: 55 }, mx = 0, mn = 99;
   for (var i = 0; i < 300; i++) {
-    var s = fresh(); s.troops = 1000; s.player.stats['統率'] = 70; s.player.stats['武力'] = 70;
+    var s = fresh(); s.troops = 400; s.player.stats['統率'] = 70; s.player.stats['武力'] = 70;
     var r = E.battle(s, { foe: foe, t: '山地', tac: ['front', 'raid', 'hold', 'charge'][i % 4] });
-    assert.ok(r.win && r.p === 100 && r.days === 2 && !r.exps.length); mx = Math.max(mx, r.loss); mn = Math.min(mn, r.foeLoss);
+    assert.ok(r.p >= 85 && r.days === 2 && !r.gone); if (!r.win) { assert.ok(r.loss <= 45); continue; } mx = Math.max(mx, r.loss); mn = Math.min(mn, r.foeLoss);
     assert.ok(r.foeLoss <= 50 && r.loss < r.foeLoss);
   }
-  assert.ok(mx <= 13 && mn >= 40, mx + '/' + mn);
+  assert.ok(mx <= 13 && mn >= 30, mx + '/' + mn);
   for (i = 0; i < 300; i++) {
     s = fresh(); s.troops = 50; r = E.battle(s, { foe: { name: '賊', n: 1000, tong: 55, wu: 55 } });
     assert.ok(r.p >= 1 && r.p <= 5); if (!r.win) assert.ok(r.foeLoss <= 13, '五十人殺不了上百人');
@@ -428,13 +428,31 @@ t('出征：輕騎正面打只能擊退，奇襲才截得住；AI 沒標也看�
   function run(tac, wit, n, i) { var s = fresh(); s.troops = n; s.player.trait = '無'; s.player.stats['智力'] = wit; return E.battle(s, { foe: { name: '羌人哨騎', n: 50, tong: 52, wu: 55 }, t: '平原', tac: tac }); }
   var hit = { lo: 0, hi: 0 }, i, r;
   for (i = 0; i < 400; i++) {
-    r = run(['front', 'hold', 'charge'][i % 3], 60, 1000);
-    assert.ok(r.win && r.grade === '擊退' && r.foeLoss <= 10 && r.loss <= 3 && r.fled === 50 - r.foeLoss && !r.exps.length, JSON.stringify(r));
-    r = run('raid', 30, 1000); if (!r.fled) { hit.lo++; assert.ok(r.foeLoss >= 40); }
-    r = run('raid', 90, 1000); if (!r.fled) hit.hi++;
+    r = run(['front', 'hold', 'charge'][i % 3], 60, 400); if (r.win) assert.ok(r.grade === '擊退' && r.foeLoss <= 10 && r.loss <= 3 && r.fled === 50 - r.foeLoss && !r.exps.length, JSON.stringify(r));
+    r = run('raid', 30, 400); if (r.win && !r.fled) { hit.lo++; assert.ok(r.foeLoss >= 30); }
+    r = run('raid', 90, 400); if (r.win && !r.fled) hit.hi++;
     r = run('front', 60, 60); assert.ok(!r.fled && r.grade !== '擊退', '兵力相當就會打');
   }
   assert.ok(hit.lo > 40 && hit.hi > hit.lo * 2, JSON.stringify(hit));
+});
+t('出征：兵力十倍以上打不起來，敵軍不是逃就是降，降兵由玩家決定收不收', function () {
+  function run(name, tong, tac, n) { var s = fresh(); s.troops = n || 10000; s.rank = 5; s.pending = []; s.player.trait = '無'; s.player.stats['統率'] = 70; s.player.stats['武力'] = 70; s.player.stats['智力'] = 50; s.player.stats['魅力'] = 50; return { s: s, r: E.battle(s, { foe: { name: name, n: 50, tong: tong, wu: 55 }, t: '平原', tac: tac || 'front' }) }; }
+  var cnt = {}, i, x, hit = 0;
+  [['山賊', 35], ['賊眾', 52], ['精兵', 68], ['名將之師', 85], ['羌人哨騎', 52]].forEach(function (c) {
+    cnt[c[0]] = 0;
+    for (i = 0; i < 300; i++) {
+      x = run(c[0], c[1]); var r = x.r, cards = x.s.pending.filter(function (p) { return p.kind === 'troops'; });
+      assert.ok((r.gone === '降' || r.gone === '逃') && r.loss === 0 && r.foeLoss === 0 && !r.hurt && r.days === 1 && !r.exps.length && x.s.troops === 10000, JSON.stringify(r));
+      assert.strictEqual(cards.length, r.gone === '降' ? 1 : 0); if (r.gone === '降') { assert.strictEqual(cards[0].e.n, 50); cnt[c[0]]++; }
+    }
+  });
+  assert.ok(cnt['山賊'] > cnt['賊眾'] && cnt['賊眾'] > cnt['精兵'] && cnt['精兵'] > cnt['名將之師'] && cnt['羌人哨騎'] === 0, JSON.stringify(cnt));
+  for (i = 0; i < 200; i++) if (run('羌人哨騎', 52, 'raid').r.gone === '降') hit++;
+  assert.ok(hit > 40, '奇襲截住輕騎會降');
+  for (i = 0; i < 50; i++) assert.ok(!run('山賊', 35, 'front', 499).r.gone, '不到十倍還是會打');
+  for (i = 0; i < 50; i++) { x = run('山賊', 35, 'raid'); if (x.r.gone === '降') break; }
+  E.resolvePending(x.s, x.s.pending.length - 1, true); assert.strictEqual(x.s.troops, 10050);
+  x = fresh(); x.troops = 8000; assert.ok(!E.battlePlan(x, { war: 't184f', side: 0, tac: 'front' }).over, '演義大戰不適用');
 });
 t('升遷：回傳期間觸發的天下大事', function () {
   var s = fresh(); s.time.month = 2; s.merit = E.needMerit(s);

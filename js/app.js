@@ -1788,6 +1788,22 @@
     } else if (m.t === 'min') toast('展示模式：在 LunaTalk 裡會回到平台聊天');
   }
 
+  /* 頁面開著不關就會一直用舊版：每三分鐘（和切回頁面時）看一次線上的 index.html，裡面的程式版本和手上不同就亮按鈕，由玩家點了才重新載入 */
+  var upT = 0;
+  function upCheck() {
+    if (document.hidden || $('upBtn') || Date.now() - upT < 60000) return; upT = Date.now();
+    fetch('index.html?_=' + upT, { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (h) {
+      var list = h.match(/(?:src|href)="(?:js|css)\/[^"]+\?v=[^"]+"/g) || [];
+      if ($('upBtn') || !list.some(function (x) { return !document.querySelector('[' + x + ']'); })) return;
+      var b = document.createElement('button'); b.id = 'upBtn'; b.className = 'btn pri'; b.textContent = '面板有新版，點這裡更新（進度會保留）';
+      b.style.cssText = 'position:fixed;left:50%;top:56px;transform:translateX(-50%);z-index:65;box-shadow:0 2px 12px rgba(0,0,0,.5);max-width:92vw';
+      b.onclick = function () { if (S) save(); b.disabled = true; b.textContent = '更新中…'; setTimeout(function () { var u = new URL(location.href); u.searchParams.set('_', Date.now()); location.replace(u.href); }, 600); };
+      document.body.appendChild(b);
+    }).catch(function () {});
+  }
+  setInterval(upCheck, 180000);
+  document.addEventListener('visibilitychange', upCheck);
+
   render(); renderStream();
   if (DEMO) { document.title += '（展示模式）'; onConv('demo', 0); }
   else post({ t: 'hello' });

@@ -653,7 +653,7 @@ XX.engine = (function () {
           /* 劇情寫到兩軍對峙時 AI 送來的敵情；【出征】照這份敵情開打，玩家不能自己改小 */
           var fq = { '烏合': 0, '烏合之眾': 0, '普通': 1, '尋常': 1, '尋常敵軍': 1, '精銳': 2, '精兵': 2, '名將': 3, '名將之師': 3 }[String(e.q || '').trim()];
           var fn = Math.round(+e.n || 0);
-          if (fn > 0) { s.foe = { name: String(e.name || '敵軍').slice(0, 16), lead: String(e.lead || '').slice(0, 16), n: fn, q: fq == null ? 1 : fq, at: absNow(s) }; if (isLight({ name: s.foe.name, light: /輕騎|哨騎|斥候|[游遊]騎/.test(String(e.k || '')) })) s.foe.light = 1; log(s, '敵情：' + s.foe.name + '約' + fn + '人' + (s.foe.lead ? '（' + s.foe.lead + '）' : '') + '。'); }
+          if (fn > 0) { s.foe = { name: String(e.name || '敵軍').slice(0, 16), lead: String(e.lead || '').trim().replace(/^(無|没有|沒有|未知|不明|不詳|無名氏?|無主將|[-—]+)$/, '').slice(0, 16), n: fn, q: fq == null ? 1 : fq, at: absNow(s) }; if (isLight({ name: s.foe.name, light: /輕騎|哨騎|斥候|[游遊]騎/.test(String(e.k || '')) })) s.foe.light = 1; log(s, '敵情：' + s.foe.name + '約' + fn + '人' + (s.foe.lead ? '（' + s.foe.lead + '）' : '') + '。'); }
           break;
         case 'morale':
           var mv = Math.round(clamp(+e.n || 0, -15, 15));

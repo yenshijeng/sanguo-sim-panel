@@ -425,6 +425,7 @@ t('出征：輕騎正面打只能擊退，奇襲才截得住；AI 沒標也看�
   var s = fresh(); E.apply(s, [{ type: 'foe', name: '羌人先遣哨騎', n: 50, q: '尋常' }]); assert.ok(s.foe.light);
   E.apply(s, [{ type: 'foe', name: '羌人前部', n: 50, k: '輕騎' }]); assert.ok(s.foe.light);
   E.apply(s, [{ type: 'foe', name: '黃巾賊眾', n: 50 }]); assert.ok(!s.foe.light);
+  E.apply(s, [{ type: 'foe', name: '黃巾流寇', n: 50, lead: '無' }]); assert.strictEqual(s.foe.lead, '', '主將寫「無」當作沒有');
   function run(tac, wit, n, i) { var s = fresh(); s.troops = n; s.player.trait = '無'; s.player.stats['智力'] = wit; return E.battle(s, { foe: { name: '羌人哨騎', n: 50, tong: 52, wu: 55 }, t: '平原', tac: tac }); }
   var hit = { lo: 0, hi: 0 }, i, r;
   for (i = 0; i < 400; i++) {

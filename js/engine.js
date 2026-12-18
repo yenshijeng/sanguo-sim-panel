@@ -751,7 +751,7 @@ XX.engine = (function () {
     }
     if (p.kind === 'sync') return syncResolve(s, e, accept);
     if (p.kind === 'duel') {
-      if (!accept) { log(s, '沒有和' + e.name + '交手。'); return '【避戰】我沒有應' + e.name + '的單挑，設法避開。請寫出後果（對方的反應、旁人怎麼看），不要寫成我贏了。'; }
+      if (!accept) { log(s, '沒有和' + e.name + '交手。'); return '【避戰】我沒有應' + e.name + '的單挑，設法避開。' + SEP + '請寫出後果（對方的反應、旁人怎麼看），不要寫成我贏了。'; }
       return duel(s, e).msg;
     }
     if (p.kind === 'offer') {
@@ -955,7 +955,7 @@ XX.engine = (function () {
     s.fame = Math.max(0, s.fame + fame); s.merit += merit;
     var ex = s.dead ? 0 : gainExp(s, '武力');
     log(s, '單挑' + who + '（武力' + e.wu + '，勝算' + Math.round(pl.p * 100) + '%）：' + res + (hurt ? '，本人' + hurt : '') + (fame ? '，名望' + (fame > 0 ? '+' : '') + fame : '') + (merit ? '，功績+' + merit : '') + (ex ? '，武力+' + ex : '') + '。');
-    var msg = '【單挑】我與' + who + '交手（對方武力約' + e.wu + '，我的勝算' + Math.round(pl.p * 100) + '%）：' + res + (hurt ? '，我' + hurt : '，我沒有受傷') + '。' +
+    var msg = '【單挑】我與' + who + '交手：' + res + (hurt ? '，我' + hurt : '，我沒有受傷') + '。' + SEP + '對方武力約' + e.wu + '，我的勝算' + Math.round(pl.p * 100) + '%。' +
       '請照這個結果描寫過程，不改變勝負與傷勢；演義名將只會敗走或負傷，不在這裡戰死；傷勢、名望、功績、成長面板已記，不要再送 hurt、fame、merit、exp、duel。';
     return { win: win, p: Math.round(pl.p * 100), res: res, hurt: hurt, died: !!s.dead, msg: msg };
   }
@@ -1088,6 +1088,8 @@ XX.engine = (function () {
       return { id: e.id, ev: e, war: w, dist: d, days: dd, near: d < 0 || dd <= 60 };
     });
   }
+  /* 送到聊天的訊息：這個記號前面給玩家看，後面放進隱藏的面板狀態給 AI */
+  var SEP = '\u0001';
   /* 輕騎（哨騎、斥候、游騎）：打不過就跑。AI 的 foe 事件可標 k:"輕騎"，沒標就看敵軍名稱 */
   var RX_LIGHT = /哨騎|哨馬|哨探|斥候|斥堠|探馬|探騎|偵騎|[游遊]騎|輕騎/;
   function isLight(f) { return !!f && (!!f.light || RX_LIGHT.test(String(f.name || ''))); }
@@ -1282,7 +1284,7 @@ XX.engine = (function () {
     cityById: cityById, cityOf: cityOf, absNow: absNow, zhouOf: zhouOf, cityLabel: cityLabel, route: route, ownersAt: ownersAt,
     syncScan: syncScan, parseCn: parseCn,
     advStats: advStats, potAdd: potAdd, orgGood: orgGood, troopPay: troopPay, giftCost: giftCost, duelPlan: duelPlan, duel: duel, duelWu: duelWu,
-    morale: morale, travelDays: travelDays, daysText: daysText, warsOpen: warsOpen, battlePlan: battlePlan, isLight: isLight, battle: battle, battleDays: battleDays,
+    morale: morale, travelDays: travelDays, daysText: daysText, warsOpen: warsOpen, SEP: SEP, battlePlan: battlePlan, isLight: isLight, battle: battle, battleDays: battleDays,
     compact: compact, pool: pool, bgMoney: bgMoney, heirErr: heirErr, clanOf: clanOf, facFit: facFit, bridgeHint: bridgeHint, clanBans: clanBans, advMoney: advMoney, advEvents: advEvents, modelRec: modelRec, modelTip: modelTip, log: log, findItem: findItem, uniqMove: uniqMove, isExtra: isExtra, renameNpc: renameNpc
   };
 })();

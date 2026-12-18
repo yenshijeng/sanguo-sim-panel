@@ -60,12 +60,16 @@
     return '<span class="' + cls + '">' + esc(String(alt || '？').slice(0, 1)) +
       (src ? '<img src="' + esc(src) + '" alt="" loading="lazy" onerror="this.remove()">' : '') + '</span>';
   }
+  /* 玩家看得到的訊息只留結果；算式與給 AI 的指示放進隱藏的面板狀態（「本回合結算」）。SEP 前面顯示，後面隱藏 */
+  var SEP = E.SEP, turnNote = '';
+  function splitMsg(t) { var i = t.indexOf(SEP); turnNote = i < 0 ? '' : t.slice(i + SEP.length).trim(); return i < 0 ? t : t.slice(0, i); }
   function arm() {
     if (!S) { post({ t: 'arm', off: true }); return; }
     var pool = E.pool(S).filter(function (p) { return !(recent[p.k] && turn - recent[p.k] < 3); });
-    post({ t: 'arm', obj: E.compact(S), tail: TAIL, pool: pool, lk: [], mx: 6, fm: faceMap() });
+    var ob = E.compact(S); if (turnNote) ob['本回合結算'] = turnNote;
+    post({ t: 'arm', obj: ob, tail: TAIL, pool: pool, lk: [], mx: 6, fm: faceMap() });
   }
-  function onConsumed(keys) { turn++; keys.forEach(function (k) { recent[k] = turn; }); if (S && (S.world.news.length || S.fix)) { S.world.news = []; delete S.fix; save(); } else arm(); }
+  function onConsumed(keys) { turn++; turnNote = ''; keys.forEach(function (k) { recent[k] = turn; }); if (S && (S.world.news.length || S.fix)) { S.world.news = []; delete S.fix; save(); } else arm(); }
   function faceMap() { return {}; } /* M6 通用頭像上線後填 */
 
   /* run：同一個對話裡「重新開始」後，開場白前一則訊息的雜湊（第一輪是空字串）。
@@ -168,7 +172,7 @@
     t = String(t || '').trim(); if (!t || busy) return;
     if (!S) { toast('請先建立角色'); return; }
     if (S.dead) { checkEnd(); return; }
-    if (S.block) { delete S.block; save(); }
+    turnNote = ''; if (S.block) delete S.block; save();
     post({ t: 'fill', text: t, send: true, keep: true });
     $('input').value = '';
   }
@@ -1332,8 +1336,9 @@
     var t = '【開局】我叫' + cc.name + '，' + cc.gender + '，' + o.age + '歲，出身：' + o.name + '（' + o.place + '）。' +
       '五維：' + XX.STATS.map(function (k) { return k + cc.st.stats[k]; }).join('、') + '；特技：' + cc.trait + '。' +
       (cc.look ? '外表：' + cc.look + '。' : '') + (cc.outfit ? '穿著：' + cc.outfit + '。' : '') +
-      relsTxt() + bgTxt(o.place) + '\n請從這個開局寫起：' + o.hook +
+      relsTxt() + bgTxt(o.place) + SEP + '請從這個開局寫起：' + o.hook +
       '\n（隨身物品、技藝與出身人物已在面板上，不要再給一次；' + ME_ASK + '。）';
+    t = splitMsg(t); arm();
     post({ t: 'fill', text: t, send: true, keep: true });
   }
 
@@ -1511,9 +1516,10 @@
       '五維：' + XX.STATS.map(function (k) { return k + ST2.stats[k]; }).join('、') + '；特技：' + tr + '。' +
       (A.enemy ? '仇家：' + A.enemy + '。' : '') + (A.debt ? '欠' + A.debt + '一筆債。' : '') + (A.hurt ? '開局身負重傷。' : '') + (A.ill ? '身有舊疾。' : '') +
       (cc.look ? '外表：' + cc.look + '。' : '') + (cc.outfit ? '穿著：' + cc.outfit + '。' : '') +
-      relsTxt() + bgTxt(A.place) + '\n開局地點：' + (A.place || '未定') + '。請從這個開局事件寫起：' + advEvent() +
+      relsTxt() + bgTxt(A.place) + '\n開局地點：' + (A.place || '未定') + '。' + SEP + '請從這個開局事件寫起：' + advEvent() +
       '\n（隨身物品、技藝、師父、主公、仇家與債務已在面板上，不要再給一次；' + ME_ASK + (A.mentor ? '；師父第一次出場時用 npc 事件補上 where、plan、look' : '') + '。）';
     cc.mode = 'quick';
+    t = splitMsg(t); arm();
     post({ t: 'fill', text: t, send: true, keep: true });
   }
 
@@ -1524,11 +1530,11 @@
     var b = e.target.closest('[data-pend]'); if (!b || !S) return;
     var pk = (S.pending[+b.dataset.pend] || {}).kind, pre = RW.snap(), msg = E.resolvePending(S, +b.dataset.pend, b.dataset.ok === '1');
     if (msg && pk === 'duel') act(msg, pre, ['hurt', 'fame', 'merit', 'exp', 'duel']);
-    else if (msg) act(msg + '（面板已更新官職與主公，請寫出後續。）', pre); else { save(); render(); }
+    else if (msg) act(msg + (msg.indexOf(SEP) < 0 ? SEP : '') + '面板已更新官職與主公，請寫出後續。', pre); else { save(); render(); }
   });
 
   /* ---------- 研習、隱居、升遷 ---------- */
-  function act(text, pre, block) { if (block) S.block = block; else delete S.block; RW.sent(text, pre); save(); render(); post({ t: 'fill', text: text, send: true, keep: true }); checkEnd(); }
+  function act(text, pre, block) { text = splitMsg(text); if (block) S.block = block; else delete S.block; RW.sent(text, pre); save(); render(); post({ t: 'fill', text: text, send: true, keep: true }); checkEnd(); }
   function firedTxt(f) {
     if (!f || !f.length) return '這段期間沒有大事。';
     return f.map(function (x) { return E.dateLabel(x.y, x.m) + x.name + '（' + x.where + '）' + (x.broken ? '［前提已破' + (x.res ? '，玩家參戰，' + x.res : '') + '，請依當下局勢推演］' : x.prior && x.prior.length ? '［先前「' + x.prior.join('」「') + '」沒有照演義發生，細節以當下局勢為準］' : ''); }).join('；') + '。';
@@ -1552,7 +1558,7 @@
         if (tutor && S.money < XX.TUTOR_FEE * +b.dataset.mon) return toast('錢不夠付束脩');
         var pre = RW.snap(), r = E.study(S, sel, +b.dataset.mon, tutor); closeModal(); $('mBody').onclick = null;
         if (!r) return toast('找不到這門技藝');
-        act('【研習】在' + (S.place || '原地') + '研習' + r.target + r.months + '個月' + (r.teacher ? '，' + r.teacher + '在旁指點' : r.fee ? '，花' + r.fee + '錢延請了先生（面板已扣）' : '') + '。（面板已結算：' + r.target + ' ' + r.before + '→' + r.after + '。期間天下大事：' + firedTxt(r.fired) + '）請描寫研習的過程與心得，不改變結果；時間與成長面板已算好，不要再送 time、exp。', pre, ['time', 'exp', 'troops'].concat(r.fee ? ['money'] : []));
+        act('【研習】研習' + r.target + r.months + '個月' + (r.teacher ? '，' + r.teacher + '在旁指點' : r.fee ? '，花' + r.fee + '錢延請了先生' : '') + '，' + r.before + '→' + r.after + '。' + SEP + '研習地點：' + (S.place || '原地') + '。期間天下大事：' + firedTxt(r.fired) + '請描寫研習的過程與心得，不改變結果；時間與成長面板已算好，不要再送 time、exp。', pre, ['time', 'exp', 'troops'].concat(r.fee ? ['money'] : []));
       };
     }
     draw();
@@ -1575,7 +1581,7 @@
       if (m >= 60 && !confirm('隱居 ' + m + ' 個月，出來時已經是' + (S.time.year + Math.floor((S.time.month - 1 + m) / 12)) + '年。確定？')) return;
       var h0 = S.hurt, pre = RW.snap(), r = E.seclude(S, m, focus); closeModal(); $('mBody').onclick = null;
       act('【隱居】在' + (S.place || '家中') + '隱居' + r.months + '個月' + (r.focus ? '，專心' + r.focus + '（' + r.before + '→' + r.after + '）' : '') + '，家用花了' + r.cost + '錢' + (r.short ? '，其中' + r.short + '個月錢不夠用' : '') + (r.dead ? '，期間身故' : h0 !== S.hurt ? '，傷勢由' + h0 + '養到' + S.hurt : h0 && h0 !== '無' ? '，傷勢仍是' + h0 : '') +
-        '。期間天下大事：' + firedTxt(r.fired) + '請描寫隱居期間與出來時所見的人事變化；時間、錢、傷勢與成長面板已算好，不要再送 time、exp、money、hurt。', pre, ['time', 'exp', 'money', 'troops', 'hurt']);
+        '。' + SEP + '期間天下大事：' + firedTxt(r.fired) + '請描寫隱居期間與出來時所見的人事變化；時間、錢、傷勢與成長面板已算好，不要再送 time、exp、money、hurt。', pre, ['time', 'exp', 'money', 'troops', 'hurt']);
     }
     draw();
   }
@@ -1601,7 +1607,7 @@
         var pre = RW.snap(), x = E.promote(S, track, gift); closeModal(); $('mBody').onclick = null;
         if (!x) return;
         toast(x.ok ? '升遷成功！' : '這次沒能升上');
-        act('【升遷】求升' + x.target + '（成功率' + x.rate + '%）：' + (x.ok ? '成功，就任' + x.office : '沒有成功') + (x.cost ? '；打點花了' + x.cost + '錢（面板已扣，不要再送 money）' : '') + '。期間天下大事：' + firedTxt(x.fired) + '請描寫打點、等候與結果，不改變結果；官職、功績與時間面板已算好。', pre, ['time', 'merit', 'offer'].concat(x.cost ? ['money'] : []));
+        act('【升遷】求升' + x.target + '：' + (x.ok ? '成功，就任' + x.office : '沒有成功') + (x.cost ? '；打點花了' + x.cost + '錢' : '') + '。' + SEP + '成功率' + x.rate + '%。' + (x.cost ? '打點的錢面板已扣，不要再送 money。' : '') + '期間天下大事：' + firedTxt(x.fired) + '請描寫打點、等候與結果，不改變結果；官職、功績與時間面板已算好。', pre, ['time', 'merit', 'offer'].concat(x.cost ? ['money'] : []));
       };
     }
     draw();
@@ -1668,7 +1674,8 @@
       var tac = XX.TACTICS.filter(function (x) { return x.id === r.tac; })[0].name, m = r.war;
       toast(r.grade + (m ? '；大局' + (m.won ? m.me.name : m.them.name) + '得勝' : ''));
       if (window.SGMusic) SGMusic.battle(!!(r.died || r.hurt === '重傷' || r.hurt === '瀕死' || m));
-      act('【出征】' + (m ? '參加「' + m.name + '」，加入' + m.me.name + '（主將' + m.me.lead + '），' : '') + '在' + (r.where || '戰場') + '（' + String(r.t).replace(/（(.+?)）/, '・$1') + '）歷時' + r.dur + '，率兵' + r.n + '人迎戰' + r.foe.name +
+      act('【出征】' + (m ? '參加「' + m.name + '」，' : '') + '迎戰' + r.foe.name + '（約' + r.foe.n + '人），' + r.grade + (m ? '；大局' + (m.won ? m.me.name : m.them.name) + '得勝' : '') + '。' +
+        (r.loss ? '折損' + r.loss + '人，剩' + r.left + '人。' : r.gone ? '' : '沒有折損。') + (r.hurt ? '我' + r.hurt + '。' : '') + (r.died ? '我戰死沙場。' : '') + SEP + (m ? '參加「' + m.name + '」，加入' + m.me.name + '（主將' + m.me.lead + '），' : '') + '在' + (r.where || '戰場') + '（' + String(r.t).replace(/（(.+?)）/, '・$1') + '）歷時' + r.dur + '，率兵' + r.n + '人迎戰' + r.foe.name +
         '（約' + r.foe.n + '人' + (r.foe.lead ? '，' + r.foe.lead : '') + '），採' + tac + '。面板判定：' + r.grade + (m ? '；大局' + (m.won ? m.me.name : m.them.name) + '得勝' : '') +
         (r.gone ? '（兵力懸殊，沒有打起來）' : '') + '。我軍折損' + r.loss + '人（剩' + r.left + '），敵軍折損約' + r.foeLoss + '人' + (r.fled ? '，其餘約' + r.fled + '人仗著馬快逃走了（沒有全殲，之後可能回去報信）' : '') + '；功績+' + r.merit + (r.fame ? '，名望' + (r.fame > 0 ? '+' : '') + r.fame : '') + '，士氣' + r.morale[0] + '→' + r.morale[1] +
         (r.exps.length ? '，' + r.exps.join('、') : '') + (r.hurt ? '；我' + r.hurt : '') + (r.died ? '；我戰死沙場' : '') + '。' +

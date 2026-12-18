@@ -339,9 +339,9 @@
       '<div class="pb"><button data-foe="go">出征</button><button data-foe="no">不打</button></div></li>' : '') + S.pending.map(function (p, i) {
       var e = p.e, t, sub, yes = '收下', no = '不收';
       if (p.kind === 'offer') {
-        var tier = E.postTier(e.post);
+        var tier = e.kind === '投效' ? -1 : E.postTier(e.post);
         t = '📜 ' + esc(e.from || '有人') + '：' + esc(e.kind) + (e.post ? '「' + esc(e.post) + '」' : '');
-        sub = (tier >= 0 ? '官階：' + E.rankName(tier) + '。' : '') + (tier >= 0 && tier < S.rank ? '比你現在的官階低，接受後官階不變，以原職兼領。' : '') + esc(e.note || '') + ((e.kind === '招攬' || e.kind === '投效') && e.from ? '（接受後主公改為' + esc(e.from) + '）' : '');
+        sub = (tier >= 0 ? '官階：' + E.rankName(tier) + '。' : '') + (tier >= 0 && tier < S.rank ? '比你現在的官階低，接受後官階不變，以原職兼領。' : '') + esc(e.note || '') + (e.kind === '招攬' && e.from ? '（接受後主公改為' + esc(e.from) + '）' : '') + (e.kind === '投效' ? '（接受後' + esc(e.from || '他') + '成為你麾下的' + esc(e.post || '部屬') + '，你的主公與官職不變）' : '');
         yes = '接受'; no = '婉拒';
       } else if (p.kind === 'sync') {
         t = '⚖ 劇情與面板不一致';

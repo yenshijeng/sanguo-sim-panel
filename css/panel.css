@@ -130,6 +130,10 @@ h4 small{color:var(--dim);font-weight:400}
   #app[data-m="right"] #right{display:flex}
   #app[data-m="mid"] #mid,#app:not([data-m]) #mid{display:flex}
   #top{flex-wrap:wrap}
+  /* 手機：工具按鈕多（畫圖中、雲端、地圖、音樂、選模型、選單、回聊天）時自己換行，不擠壓、不超出畫面 */
+  .t-tools{flex-wrap:wrap;justify-content:flex-end;max-width:100%;margin-left:auto}
+  .t-tools>*{flex:none;white-space:nowrap}
+  .tb{padding:3px 8px}
   .t-hint{display:none}
   #mtabs{grid-area:tabs;display:flex;border-top:1px solid var(--line);background:var(--pane);padding-bottom:env(safe-area-inset-bottom,0px)}
   #mtabs button{flex:1;background:none;border:none;padding:10px 0;color:var(--dim)}

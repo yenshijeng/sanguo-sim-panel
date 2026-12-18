@@ -123,10 +123,46 @@ XX.engine = (function () {
       addFix(s, '面板修正了先前的錯誤：' + notes.join('；') + '，請照現在的官職與主公接著寫');
     }
   }
+  /* 一次性補救：舊版把「某人來投效玩家」當成玩家去投效對方，接受後主公變成來投的人、官職也被改掉。
+     照紀事重播（不算投效），把主公與官職改回去，來投的人改記成部屬。只跑一次。 */
+  function fixJoin(s) {
+    if (s.fixJoin || !s.log || !s.player) return;
+    s.fixJoin = 1;
+    var joins = {}, any = false;
+    s.log.forEach(function (x) { var m = String(x && x.s || '').match(/^接受(.+?)的投效/); if (m) { joins[m[1]] = 1; any = true; } });
+    if (!any) return;
+    var idx = function (nm) { for (var i = 0; i < XX.RANKS.length; i++) if (XX.RANKS[i].name === nm || XX.RANK_OLD[i] === nm) return i; return -1; };
+    var cur = -1, off = '', lord = '', me = s.player.name, changed = false;
+    s.log.forEach(function (x) {
+      var t = String(x && x.s || ''), m;
+      if ((m = t.match(/^升遷成功，晉為(.+?)（(.+?)）！/))) { var r = idx(m[1]); if (r >= 0) { cur = r; off = m[2]; } }
+      else if ((m = t.match(/^接受(.+?)的(招攬|授官|舉孝廉)，出任(.+?)（(.+?)）。/))) {
+        if (m[2] === '招攬' && m[1] !== me) lord = m[1];
+        var r2 = idx(m[4]); if (r2 >= 0) { cur = r2; off = m[3]; }
+      }
+      else if ((m = t.match(/^接受(.+?)的投效，出任(.+?)（/))) changed = true;
+    });
+    /* 預設出身開局沒有官職；進階創角的開局官職沒有記下來，查不到就不動官職 */
+    if (cur < 0 && s.player.origin !== 'adv') { cur = 0; off = ''; }
+    var notes = [];
+    if (s.lord && joins[s.lord]) { notes.push('主公由' + s.lord + '改回' + (lord || '無')); s.lord = lord; }
+    if (changed && cur >= 0 && (s.rank !== cur || s.office !== off)) { notes.push('官職改回' + (off || '白身') + '（' + rankName(cur) + '）'); s.rank = cur; s.office = off; }
+    Object.keys(joins).forEach(function (n) {
+      var q = s.npcs && s.npcs[n]; if (!q) return;
+      if (q.rel === '主從') q.rel = '部屬';
+      if (!q.who || q.who === '玩家的主公') q.who = me + '麾下部屬';
+      notes.push(n + '改記為你的部屬');
+    });
+    if (notes.length) {
+      log(s, '（面板更正：舊版把來投效你的人當成了你的主公，' + notes.join('；') + '。）');
+      addFix(s, '面板修正了先前的錯誤：' + Object.keys(joins).join('、') + '是來投效玩家的部屬，不是玩家的主公；' + notes.join('；') + '，請照現在的主公與官職接著寫');
+    }
+  }
   function migrate(s) {
     if (!s.time.day) s.time.day = 1;
     if (!s.world) s.world = { fired: [] };
     if (s.log && s.player && !s.fixDemote) fixDemote(s);
+    if (s.log && s.player && !s.fixJoin) fixJoin(s);
     /* 舊存檔：出身擅長的項目，天賦上限補 5（新版本業的成長空間比較大）。只補一次，不回收已有的數值 */
     if (s.player && s.player.pot && !s.potFix) { s.potFix = 1; if (s.player.origin && s.player.origin !== 'adv') orgGood(s.player.origin).forEach(function (k) { s.player.pot[k] = Math.min(100, (s.player.pot[k] || 0) + 5); }); }
     if (s.player && XX.TRAIT_OLD && s.player.traitDesc && XX.TRAIT_OLD[s.player.trait] === s.player.traitDesc) s.player.traitDesc = traitDesc(s.player.trait);
@@ -680,6 +716,8 @@ XX.engine = (function () {
           if (!e.post && e.kind !== '投效') break;
           /* AI 偶爾把玩家自己當成授官的人（升遷成功後又送一筆 offer），接受了主公就變成自己 */
           if (e.from && s.player.name && String(e.from).indexOf(s.player.name) >= 0) { log(s, '（略過一筆來自玩家自己的' + (e.kind || '授官') + '）'); break; }
+          /* 「投效」一律當成對方來投靠玩家（AI 寫 from＝來投的人）；來投、歸順、投奔等寫法也併成投效 */
+          if (/^(來投|投奔|投靠|歸順|歸附|來歸)$/.test(String(e.kind || ''))) e.kind = '投效';
           s.pending.push({ kind: 'offer', e: { from: String(e.from || '').slice(0, 20), kind: String(e.kind || '授官'), post: String(e.post || '').slice(0, 20), note: String(e.note || '').slice(0, 80) } });
           break;
         case 'duel':
@@ -754,6 +792,20 @@ XX.engine = (function () {
       if (!accept) { log(s, '沒有和' + e.name + '交手。'); return '【避戰】我沒有應' + e.name + '的單挑，設法避開。' + SEP + '請寫出後果（對方的反應、旁人怎麼看），不要寫成我贏了。'; }
       return duel(s, e).msg;
     }
+    if (p.kind === 'offer' && e.kind === '投效') {
+      /* 有人來投靠玩家：收為部屬。不改玩家的官職、官階與主公 */
+      var jn = e.from || '來投的人', role = e.post || '部屬';
+      if (!accept) {
+        log(s, '婉拒了' + jn + '的投效。');
+        addFix(s, '玩家婉拒了' + jn + '的投效，' + jn + '沒有成為玩家的部屬，請寫出他的反應與去向');
+        return '【婉拒】我婉拒了' + jn + '的投效，沒有收他為' + role + '。';
+      }
+      var jq = npc(s, jn);
+      if (jq) { jq.who = (s.player.name || '玩家') + '麾下' + role; if (jq.rel !== '結義' && jq.rel !== '夫妻') jq.rel = '部屬'; jq.where = s.place || jq.where; }
+      log(s, '收' + jn + '為' + role + '。');
+      addFix(s, jn + '已投效玩家，成為玩家麾下的' + role + '；玩家的主公與官職都沒有改變');
+      return '【收納】我收下' + jn + '的投效，讓他在我麾下擔任' + role + '。';
+    }
     if (p.kind === 'offer') {
       var who = e.from || '對方';
       if (!accept) {
@@ -765,7 +817,7 @@ XX.engine = (function () {
       /* 新職比現在低：官階與官職不變，以原職兼領（接受招攬不該被降級） */
       /* 一次高出兩階以上：只升一階，以「試守」任用（漢制先試守一年再真除），之後照常按【升遷】 */
       if (e.post && !low) { s.office = jump ? e.post + '（試守）' : e.post; s.rank = jump ? s.rank + 1 : t; }
-      if ((e.kind === '招攬' || e.kind === '投效') && e.from) {
+      if (e.kind === '招攬' && e.from) {
         if (e.from !== s.player.name) s.lord = e.from; var q = npc(s, e.from); if (q && q.rel !== '結義' && q.rel !== '夫妻') q.rel = '主從';
       } else if (!s.lord && e.from) s.lord = e.from;
       s.fails = 0;

@@ -653,7 +653,7 @@ XX.engine = (function () {
           /* 劇情寫到兩軍對峙時 AI 送來的敵情；【出征】照這份敵情開打，玩家不能自己改小 */
           var fq = { '烏合': 0, '烏合之眾': 0, '普通': 1, '尋常': 1, '尋常敵軍': 1, '精銳': 2, '精兵': 2, '名將': 3, '名將之師': 3 }[String(e.q || '').trim()];
           var fn = Math.round(+e.n || 0);
-          if (fn > 0) { s.foe = { name: String(e.name || '敵軍').slice(0, 16), lead: String(e.lead || '').slice(0, 16), n: fn, q: fq == null ? 1 : fq, at: absNow(s) }; log(s, '敵情：' + s.foe.name + '約' + fn + '人' + (s.foe.lead ? '（' + s.foe.lead + '）' : '') + '。'); }
+          if (fn > 0) { s.foe = { name: String(e.name || '敵軍').slice(0, 16), lead: String(e.lead || '').slice(0, 16), n: fn, q: fq == null ? 1 : fq, at: absNow(s) }; if (isLight({ name: s.foe.name, light: /輕騎|哨騎|斥候|[游遊]騎/.test(String(e.k || '')) })) s.foe.light = 1; log(s, '敵情：' + s.foe.name + '約' + fn + '人' + (s.foe.lead ? '（' + s.foe.lead + '）' : '') + '。'); }
           break;
         case 'morale':
           var mv = Math.round(clamp(+e.n || 0, -15, 15));
@@ -1088,6 +1088,9 @@ XX.engine = (function () {
       return { id: e.id, ev: e, war: w, dist: d, days: dd, near: d < 0 || dd <= 60 };
     });
   }
+  /* 輕騎（哨騎、斥候、游騎）：打不過就跑。AI 的 foe 事件可標 k:"輕騎"，沒標就看敵軍名稱 */
+  var RX_LIGHT = /哨騎|哨馬|哨探|斥候|斥堠|探馬|探騎|偵騎|[游遊]騎|輕騎/;
+  function isLight(f) { return !!f && (!!f.light || RX_LIGHT.test(String(f.name || ''))); }
   function side(arr) { return { name: arr[0], lead: arr[1], n: arr[2], tong: arr[3], wu: arr[4] }; }
   /* opt：{ war, side, foe:{name,lead,n,tong,wu}, t（地形）, tac（戰法）, where } → 雙方戰力、勝算 */
   function battlePlan(s, opt) {
@@ -1120,7 +1123,10 @@ XX.engine = (function () {
     /* 勝算上下限看兵力比：一般 5%～95%，五倍 2%～98%，十倍以上且本來就有 95% 的必勝（反過來最低 1%）。演義大戰固定 5%～95% */
     var odds = war ? 1 : n / Math.max(1, foe.n), lo = odds <= 0.1 ? 0.01 : odds <= 0.2 ? 0.02 : 0.05, hi = odds >= 5 ? 0.98 : 0.95;
     p = odds >= 10 && p >= 0.95 ? 1 : clamp(p, lo, hi);
-    return { P: P, E: E, p: p, odds: odds, t: t, tac: tac, foe: foe, war: war, n: n, morale: mo };
+    /* 輕騎遇上兩倍以上的兵力不會硬拚，正面打只能趕跑；奇襲設伏才截得住，看智力、地形與特技。攻城時跑不了 */
+    var flee = !war && isLight(foe) && odds >= 2 && t !== '城池（攻）';
+    var trap = !flee || tac !== 'raid' ? 0 : clamp(0.4 + (st['智力'] - 50) / 100 + (wet ? 0.15 : 0) + (fx.raid || 0) + (s.player.trait === '騎射' ? 0.15 : 0), 0.15, 0.9);
+    return { P: P, E: E, p: p, odds: odds, flee: flee, trap: trap, t: t, tac: tac, foe: foe, war: war, n: n, morale: mo };
   }
   function rr(a, b) { return a + rnd() * (b - a); }
   /* 合戰耗時（日）：看雙方總兵力，千人以上一個月；兵力差三倍以上只看兵少的一方（大軍掃蕩小股敵人很快）。演義大戰一律一個月 */
@@ -1145,17 +1151,20 @@ XX.engine = (function () {
     /* 兵多打贏兵少：敵軍跑不掉，折損（含潰散、被俘）隨兵力比升到九成 */
     if (win && pl.odds > 1) fr += (0.9 - fr) * clamp((pl.odds - 1) / 9, 0, 1);
     var foeLoss = Math.round(pl.foe.n * fr);
+    /* 輕騎跑掉了：只截下落後的一兩成，我軍也幾乎沒有傷亡 */
+    var fled = win && pl.flee && rnd() >= pl.trap;
+    if (fled) { grade = '擊退'; foeLoss = Math.round(pl.foe.n * rr(0.08, 0.2)); loss = Math.min(loss, Math.round(pl.foe.n * rr(0.01, 0.05))); }
     /* 傷亡受對手人數限制：五十人殺不了上百人。兵力相當時這個上限碰不到 */
     if (!pl.war) {
       var kill = [0.12, 0.25, 0.5, 0.9];
       loss = Math.min(loss, Math.round(pl.foe.n * kill[g] * rr(0.85, 1)));
       if (!win) foeLoss = Math.min(foeLoss, Math.round(pl.n * kill[3 - g] * rr(0.85, 1)));
     }
-    var easy = !pl.war && win && pl.odds >= 10;   /* 懸殊的仗：沒有能力成長，士氣小漲，本人少受傷 */
+    var easy = fled || (!pl.war && win && pl.odds >= 10);   /* 懸殊的仗：沒有能力成長，士氣小漲，本人少受傷 */
     /* 功績看戰果、以寡擊眾、規模（敵軍不到這個官階兵馬上限三成就打折；演義大戰不打折） */
     var base = Math.max(30, needMerit(s)), scale = clamp(Math.sqrt(pl.foe.n / Math.max(1, s.troops)), 0.5, 1.6);
     var size = pl.war ? 1 : clamp(pl.foe.n / (troopCap(s) * 0.3), 0.1, 1);
-    var merit = Math.round(base * [0.6, 0.35, 0.08, 0][g] * scale * size * (pl.war ? 1.2 : 1) * (pl.tac === 'hold' ? 0.8 : 1)) + (pl.war && big ? Math.round(base * 0.2) : 0);
+    var merit = Math.round(base * [0.6, 0.35, 0.08, 0][g] * scale * size * (pl.war ? 1.2 : 1) * (pl.tac === 'hold' ? 0.8 : 1) * (fled ? 0.4 : 1)) + (pl.war && big ? Math.round(base * 0.2) : 0);
     merit = Math.min(merit, Math.round(base * 1.2));
     var fame = pl.war ? [6, 3, 0, -2][g] + (big ? 2 : 0) : [3, 1, 0, -2][g];
     if (size < 0.3 && fame > 1) fame = 1;
@@ -1186,7 +1195,7 @@ XX.engine = (function () {
     if (pl.war) log(s, asHist ? '年表「' + wname + '」的大局與演義相同，屆時照常發生。' : '年表「' + wname + '」因你參戰，前提已破，屆時不照演義發生。');
     var days = battleDays(pl.n, pl.foe.n, pl.war), fired = died ? [] : days >= 30 ? advance(s, 'month', 1) : advance(s, 'day', days);
     return {
-      days: days, dur: daysLabel(days), grade: grade, win: win, p: Math.round(pl.p * 100), t: pl.t, tac: pl.tac, n: pl.n, loss: loss, left: s.troops, foe: pl.foe, foeLoss: foeLoss,
+      days: days, dur: daysLabel(days), grade: grade, win: win, fled: fled ? Math.max(0, pl.foe.n - foeLoss) : 0, p: Math.round(pl.p * 100), t: pl.t, tac: pl.tac, n: pl.n, loss: loss, left: s.troops, foe: pl.foe, foeLoss: foeLoss,
       merit: merit, fame: fame, hurt: hurt, died: died, morale: [mo0, s.morale], exps: exps, where: where, fired: fired,
       war: pl.war ? { id: pl.war.id, name: wname, me: pl.war.me, them: pl.war.them, won: big, broken: !asHist } : null
     };
@@ -1221,7 +1230,7 @@ XX.engine = (function () {
     }
     o['傷勢規則'] = '本人傷勢以面板為準（無→輕傷→重傷→瀕死）。劇情裡受傷送 hurt；劇情花了時間醫治、靜養而好轉時，也要送 hurt 寫出好轉後的等級（例如臥床一月、能下床走動，瀕死→重傷）；面板也會每三個月自然好一級。瀕死時不能上陣、研習，只能養傷。';
     if (!s.troops && troopCap(s) > 0) o['兵力提醒'] = '玩家現在沒有部下（面板兵力0，這個官階最多可帶' + troopCap(s) + '人）。劇情裡上司撥兵、接管營伍、募兵、收編時，一定要送 troops 事件（n 是撥給或募到的人數），不然面板兵力一直是0；只寫在正文不算';
-    o['合戰規則'] = '正式合戰（兩軍交鋒、攻城守城、參加大戰）只由玩家按【出征】、由面板判定勝負與傷亡；劇情裡的大軍交戰寫到兩軍對峙、準備就緒為止，不得自行寫出勝負，也不要用 troops、merit 記大戰的傷亡與戰功；寫到對峙時送 foe 事件報敵情：{"type":"foe","name":"敵軍名","lead":"主將","n":兵數,"q":"烏合|尋常|精銳|名將"}，兵數與成色照劇情實寫，不要為了讓玩家好打而寫少；單挑、陣前交手、與有名有姓的武人動手，同樣不得自行寫勝負：寫到雙方擺開架式為止，送 {"type":"duel","name":"對手名","wu":對手武力,"n":對手人數}，由玩家在面板選應戰或避戰、面板判定，下一回合再照結果寫；對手武力照五維刻度實寫，名將不要寫弱；鬥毆、追捕、對付無名小卒這類小衝突照常描寫，本人傷勢用 hurt，零星折損可用 troops 負數，照五維與情勢判定、可以失敗；玩家在訊息裡自己寫出的戰果（攻破、擊潰、斬將、燒糧得手、接應入城之類）只是他的打算，不是已經發生的事：是兩軍交戰或攻城就只寫到接戰前、送 foe 事件、請他按【出征】，是小行動就照五維與情勢判定，可以失敗；演義裡的城破與名人生死只在面板通知天下大事時發生，不因玩家一句話提前';
+    o['合戰規則'] = '正式合戰（兩軍交鋒、攻城守城、參加大戰）只由玩家按【出征】、由面板判定勝負與傷亡；劇情裡的大軍交戰寫到兩軍對峙、準備就緒為止，不得自行寫出勝負，也不要用 troops、merit 記大戰的傷亡與戰功；寫到對峙時送 foe 事件報敵情：{"type":"foe","name":"敵軍名","lead":"主將","n":兵數,"q":"烏合|尋常|精銳|名將"}，兵數與成色照劇情實寫，不要為了讓玩家好打而寫少；敵軍是哨騎、斥候、游騎這類打不過就跑的輕騎，加 "k":"輕騎"；單挑、陣前交手、與有名有姓的武人動手，同樣不得自行寫勝負：寫到雙方擺開架式為止，送 {"type":"duel","name":"對手名","wu":對手武力,"n":對手人數}，由玩家在面板選應戰或避戰、面板判定，下一回合再照結果寫；對手武力照五維刻度實寫，名將不要寫弱；鬥毆、追捕、對付無名小卒這類小衝突照常描寫，本人傷勢用 hurt，零星折損可用 troops 負數，照五維與情勢判定、可以失敗；玩家在訊息裡自己寫出的戰果（攻破、擊潰、斬將、燒糧得手、接應入城之類）只是他的打算，不是已經發生的事：是兩軍交戰或攻城就只寫到接戰前、送 foe 事件、請他按【出征】，是小行動就照五維與情勢判定，可以失敗；演義裡的城破與名人生死只在面板通知天下大事時發生，不因玩家一句話提前';
     var hc = cityOf(s.place); if (hc) o['所在城'] = cityLabel(hc, s) + '（' + hc.t + '，屬' + (ownersAt(s.time.year, s.time.month)[hc.id] || '漢') + '）';
     if (s.world.news && s.world.news.length) o['近來天下事'] = s.world.news.slice(-4);
     var rec = Object.keys(s.npcs).filter(function (n) { return !s.npcs[n].gone && !isExtra(s, n); })
@@ -1266,7 +1275,7 @@ XX.engine = (function () {
     cityById: cityById, cityOf: cityOf, absNow: absNow, zhouOf: zhouOf, cityLabel: cityLabel, route: route, ownersAt: ownersAt,
     syncScan: syncScan, parseCn: parseCn,
     advStats: advStats, potAdd: potAdd, orgGood: orgGood, troopPay: troopPay, giftCost: giftCost, duelPlan: duelPlan, duel: duel, duelWu: duelWu,
-    morale: morale, travelDays: travelDays, daysText: daysText, warsOpen: warsOpen, battlePlan: battlePlan, battle: battle, battleDays: battleDays,
+    morale: morale, travelDays: travelDays, daysText: daysText, warsOpen: warsOpen, battlePlan: battlePlan, isLight: isLight, battle: battle, battleDays: battleDays,
     compact: compact, pool: pool, bgMoney: bgMoney, heirErr: heirErr, clanOf: clanOf, facFit: facFit, bridgeHint: bridgeHint, clanBans: clanBans, advMoney: advMoney, advEvents: advEvents, modelRec: modelRec, modelTip: modelTip, log: log, findItem: findItem, uniqMove: uniqMove, isExtra: isExtra, renameNpc: renameNpc
   };
 })();

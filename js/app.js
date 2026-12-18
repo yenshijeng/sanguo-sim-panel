@@ -331,7 +331,7 @@
 
     var foeNow = S.foe && S.troops > 0 && E.absNow(S) - S.foe.at <= 2 ? S.foe : null;
     $('pendBox').hidden = !S.pending.length && !foeNow;
-    $('pending').innerHTML = (foeNow ? '<li><b>⚔ 兩軍對峙：' + esc(foeNow.name) + '</b><br><small>約 ' + foeNow.n + ' 人・' + esc(XX.FOES[foeNow.q][0]) + (foeNow.lead ? '，' + esc(foeNow.lead) + '率領' : '') + '。要開戰就按出征，由面板判定勝負、傷亡與功績。</small>' +
+    $('pending').innerHTML = (foeNow ? '<li><b>⚔ 兩軍對峙：' + esc(foeNow.name) + '</b><br><small>約 ' + foeNow.n + ' 人・' + esc(XX.FOES[foeNow.q][0]) + (foeNow.light ? '・輕騎' : '') + (foeNow.lead ? '，' + esc(foeNow.lead) + '率領' : '') + '。要開戰就按出征，由面板判定勝負、傷亡與功績。</small>' +
       '<div class="pb"><button data-foe="go">出征</button><button data-foe="no">不打</button></div></li>' : '') + S.pending.map(function (p, i) {
       var e = p.e, t, sub, yes = '收下', no = '不收';
       if (p.kind === 'offer') {
@@ -1619,7 +1619,7 @@
     function opt() {
       var o = { tac: st.tac, where: S.place || '' };
       if (st.war) { o.war = st.war; o.side = st.side; var w = XX.WARS[st.war]; o.t = st.t || w.t; o.where = (E.cityById(w.city) || {}).n || o.where; }
-      else { var q = XX.FOES[st.foeQ]; o.foe = { name: st.foeName || '敵軍', lead: st.foeLead || '', n: Math.max(1, st.foeN | 0), tong: q[1], wu: q[2] }; o.t = st.t || (here ? here.t : '平原'); }
+      else { var q = XX.FOES[st.foeQ]; o.foe = { name: st.foeName || '敵軍', lead: st.foeLead || '', n: Math.max(1, st.foeN | 0), tong: q[1], wu: q[2], light: !!(sf && sf.light) }; o.t = st.t || (here ? here.t : '平原'); }
       return o;
     }
     function draw() {
@@ -1646,6 +1646,7 @@
       h += '<div class="fld"><label>地形' + (bc ? ' <small>（' + (w ? '戰場在' : '') + esc(bc.n) + '一帶，' + esc(w ? w.t : bc.t) + '）</small>' : '') + '</label><div class="chips">' +
         XX.TERRAINS.map(function (t) { return chip('bt', t, pl.t === t, esc(t)); }).join('') + '</div></div>';
       h += '<div class="fld"><label>戰法</label><div class="chips col">' + XX.TACTICS.map(function (x) { return chip('btac', x.id, st.tac === x.id, esc(x.name) + ' <small>' + esc(x.desc) + '</small>'); }).join('') + '</div></div>';
+      if (pl.flee) h += '<p class="small"><b>對方是輕騎，打不過就跑。</b>' + (st.tac === 'raid' ? '設伏包抄，約 ' + Math.round(pl.trap * 100) + '% 截得住；沒截住就只能趕跑。' : '這樣打多半只能趕跑，敵軍折損少、功績也少。想全殲，改用「奇襲」設伏包抄。') + '</p>';
       h += '<p>你這一部的勝算約 <b>' + Math.round(pl.p * 100) + '%</b>' + (w ? '（大局勝了會再高一些，敗了會低一些）' : '') + '。不保證；大敗會折兵、掉士氣，本人也可能負傷。</p>' +
         '<div class="nav"><button class="btn" data-a="close">再想想</button><button class="btn pri" id="bGo"' + (ow && !ow.near ? ' disabled' : '') + '>出征</button></div>';
       modal(h);
@@ -1667,7 +1668,7 @@
       if (window.SGMusic) SGMusic.battle(!!(r.died || r.hurt === '重傷' || r.hurt === '瀕死' || m));
       act('【出征】' + (m ? '參加「' + m.name + '」，加入' + m.me.name + '（主將' + m.me.lead + '），' : '') + '在' + (r.where || '戰場') + '（' + String(r.t).replace(/（(.+?)）/, '・$1') + '）歷時' + r.dur + '，率兵' + r.n + '人迎戰' + r.foe.name +
         '（約' + r.foe.n + '人' + (r.foe.lead ? '，' + r.foe.lead : '') + '），採' + tac + '。面板判定：' + r.grade + (m ? '；大局' + (m.won ? m.me.name : m.them.name) + '得勝' : '') +
-        '。我軍折損' + r.loss + '人（剩' + r.left + '），敵軍折損約' + r.foeLoss + '人；功績+' + r.merit + (r.fame ? '，名望' + (r.fame > 0 ? '+' : '') + r.fame : '') + '，士氣' + r.morale[0] + '→' + r.morale[1] +
+        '。我軍折損' + r.loss + '人（剩' + r.left + '），敵軍折損約' + r.foeLoss + '人' + (r.fled ? '，其餘約' + r.fled + '人仗著馬快逃走了（沒有全殲，之後可能回去報信）' : '') + '；功績+' + r.merit + (r.fame ? '，名望' + (r.fame > 0 ? '+' : '') + r.fame : '') + '，士氣' + r.morale[0] + '→' + r.morale[1] +
         (r.exps.length ? '，' + r.exps.join('、') : '') + (r.hurt ? '；我' + r.hurt : '') + (r.died ? '；我戰死沙場' : '') + '。' +
         (m ? (m.broken ? '演義的「' + m.name + '」因我參戰，前提已破，之後的局勢依這個結果推演。' : '大局與演義的「' + m.name + '」相同，這件大事照常發生。') : '') + (r.fired.length ? '期間天下大事：' + firedTxt(r.fired) : '') +
         '請描寫這場合戰的經過，不改變勝負與數字；戰果、傷亡、功績、我的傷勢與時間面板已算好，不要再送 merit、troops、hurt、time、exp、fame、morale；陣前單挑與個人交手可以描寫，但結果要和面板一致。', pre, ['merit', 'troops', 'hurt', 'time', 'exp', 'fame', 'morale', 'foe']);

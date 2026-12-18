@@ -407,7 +407,7 @@ t('出征：小衝突只花一兩日，千人以上一個月', function () {
   assert.strictEqual(E.battleDays(600, 600), 30); assert.strictEqual(E.battleDays(16, 0, true), 30);
 });
 t('出征：1000 打 50 必勝、折損很少、兩日打完；兵力相當時照舊', function () {
-  var foe = { name: '羌人哨騎', n: 50, tong: 55, wu: 55 }, mx = 0, mn = 99;
+  var foe = { name: '羌人山寨', n: 50, tong: 55, wu: 55 }, mx = 0, mn = 99;
   for (var i = 0; i < 300; i++) {
     var s = fresh(); s.troops = 1000; s.player.stats['統率'] = 70; s.player.stats['武力'] = 70;
     var r = E.battle(s, { foe: foe, t: '山地', tac: ['front', 'raid', 'hold', 'charge'][i % 4] });
@@ -420,6 +420,21 @@ t('出征：1000 打 50 必勝、折損很少、兩日打完；兵力相當時�
     assert.ok(r.p >= 1 && r.p <= 5); if (!r.win) assert.ok(r.foeLoss <= 13, '五十人殺不了上百人');
   }
   s = fresh(); s.troops = 500; assert.ok(E.battlePlan(s, { foe: { name: '賊', n: 500, tong: 1, wu: 1 } }).p <= 0.95);
+});
+t('出征：輕騎正面打只能擊退，奇襲才截得住；AI 沒標也看得出來', function () {
+  var s = fresh(); E.apply(s, [{ type: 'foe', name: '羌人先遣哨騎', n: 50, q: '尋常' }]); assert.ok(s.foe.light);
+  E.apply(s, [{ type: 'foe', name: '羌人前部', n: 50, k: '輕騎' }]); assert.ok(s.foe.light);
+  E.apply(s, [{ type: 'foe', name: '黃巾賊眾', n: 50 }]); assert.ok(!s.foe.light);
+  function run(tac, wit, n, i) { var s = fresh(); s.troops = n; s.player.trait = '無'; s.player.stats['智力'] = wit; return E.battle(s, { foe: { name: '羌人哨騎', n: 50, tong: 52, wu: 55 }, t: '平原', tac: tac }); }
+  var hit = { lo: 0, hi: 0 }, i, r;
+  for (i = 0; i < 400; i++) {
+    r = run(['front', 'hold', 'charge'][i % 3], 60, 1000);
+    assert.ok(r.win && r.grade === '擊退' && r.foeLoss <= 10 && r.loss <= 3 && r.fled === 50 - r.foeLoss && !r.exps.length, JSON.stringify(r));
+    r = run('raid', 30, 1000); if (!r.fled) { hit.lo++; assert.ok(r.foeLoss >= 40); }
+    r = run('raid', 90, 1000); if (!r.fled) hit.hi++;
+    r = run('front', 60, 60); assert.ok(!r.fled && r.grade !== '擊退', '兵力相當就會打');
+  }
+  assert.ok(hit.lo > 40 && hit.hi > hit.lo * 2, JSON.stringify(hit));
 });
 t('升遷：回傳期間觸發的天下大事', function () {
   var s = fresh(); s.time.month = 2; s.merit = E.needMerit(s);

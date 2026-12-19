@@ -29,6 +29,7 @@ t('固定頭像：名單上的人有圖檔、貂蟬依年齡換圖、玩家同�
   Object.keys(XX.NPC_IMG).forEach(function (n) {
     [0, 1].forEach(function (k) { [184, 200].forEach(function (y) {
       s.time.year = y; var u = XX.npcImg(n, s, k);
+      assert.strictEqual(/_child/.test(u), !!XX.NPC_BORN[n] && y - XX.NPC_BORN[n] < 18, n + y);
       assert.ok(u && fs.existsSync(path.join(root, u.split('?')[0])), n + ' 缺圖 ' + u);
     }); });
   });

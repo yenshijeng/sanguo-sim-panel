@@ -5,7 +5,10 @@ var L = {
   hejin: [244, 46, 551], zhangrang: [250, 40, 551], yuanshao: [249, 31, 538], yuanshu: [262, 31, 551], zhujun: [256, 51, 551],
   dongzhuo: [282, 38, 513], wangyun: [256, 51, 551], lvbu: [256, 21, 538], gongsunzan: [269, 97, 474], xushao: [236, 46, 551],
   xunyu: [282, 36, 513], huatuo: [287, 82, 487], jiaxu: [251, 77, 513], dianwei: [282, 38, 474], xuchu: [269, 36, 500],
-  xiahoudun: [244, 38, 564], mayuanyi: [244, 82, 551], zhangliang: [295, 56, 526], zhangbao: [256, 51, 551], liuyan: [269, 51, 538]
+  xiahoudun: [244, 38, 564], mayuanyi: [244, 82, 551], zhangliang: [295, 56, 526], zhangbao: [256, 51, 551], liuyan: [269, 51, 538],
+  guojia: [295, 31, 462], sunce: [269, 26, 513], sunce_child: [256, 64, 513], zhaoyun: [269, 38, 513], zhouyu: [256, 26, 500],
+  zhouyu_child: [244, 56, 500], zhugeliang: [282, 56, 500], zhugeliang_child: [282, 90, 474],
+  guojia_child: [276, 64, 487], zhaoyun_child: [277, 36, 474]
 };
 (async function () {
   for (var k in L) {

@@ -58,6 +58,27 @@ CHARS = {
                 "wearing a black and yellow Taoist robe, one hand raised with two fingers pointing upward in a ritual gesture, wisps of grey smoke around him, eerie mystical expression.",
     "liuyan": "A dignified imperial clansman and governor about fifty, calm plump well-kept face, long grey-streaked beard, shrewd ambitious eyes under a polite expression, "
               "wearing a fine dark red and black official robe with seal ribbon and a tall black governor's cap.",
+    # ── 第三批：184 年未成年，少年（_child）與成年各一 ──
+    "zhaoyun_child": "A tall lanky teenage youth of sixteen from the north, almost grown, lean longish face with a firm jaw line, smooth cheeks, broadening shoulders, clear steady narrow eyes, thick straight eyebrows, healthy lightly tanned skin, hair tied in a simple topknot with a white cloth strip, "
+                     "wearing a plain off-white coarse hemp Han robe with a wide V-shaped crossed collar over a white inner collar, a long spear resting on his shoulder, earnest modest expression.",
+    "zhaoyun": "A tall handsome heroic general about twenty-seven, broad forehead, strong square jaw, smooth cheeks, thick straight eyebrows, large clear honest eyes, "
+               "hair in a topknot with a small silver hair crown, wearing bright silver-white lamellar armor over a white Han robe with a pale blue scarf, calm brave loyal expression.",
+    "guojia_child": "A slim teenage student of fifteen, lean longish pale face with high cheekbones, smooth cheeks, slender neck, lively clever mischievous eyes, hair in a simple topknot with a loose strand on the forehead, "
+                    "wearing a plain grey-blue hemp Han robe with a wide V-shaped crossed collar over a white inner collar, holding a rolled bamboo slip scroll against his shoulder, amused knowing little smile.",
+    "guojia": "A brilliant unconventional strategist about twenty-eight, slim pale slightly sickly handsome face, smooth cheeks, brilliant half-lidded eyes, loose strands of hair falling from a casual low topknot, "
+              "wearing a relaxed ink-blue Han robe with a wide V-shaped crossed collar over a white inner collar and a light grey outer cloak, holding a small wine cup, lazy confident amused smile.",
+    "sunce_child": "An energetic twelve-year-old boy of a warrior family, round sun-browned youthful face, smooth cheeks, big bright fearless eyes, strong eyebrows, hair tied up in a high topknot with a red cloth band, "
+                   "wearing a short dark red hemp Han jacket with a wide V-shaped crossed collar over a white inner collar, broad playful grin, full of life.",
+    "sunce": "A dashing handsome young conqueror about twenty-two, bright fearless eyes, strong eyebrows, smooth cheeks, sun-browned skin, athletic broad shoulders, hair in a high topknot with a red ribbon and a golden hair crown, "
+             "wearing gleaming lamellar armor with a tiger-fur collar over a scarlet Han robe, radiant bold confident smile.",
+    "zhouyu_child": "A graceful twelve-year-old boy of a noble family, fair delicate youthful face, smooth cheeks, calm bright intelligent eyes, hair neatly gathered in a topknot with a pale blue silk ribbon, "
+                    "wearing a neat light blue silk Han robe with a wide V-shaped crossed collar over a white inner collar, gentle polite composed expression.",
+    "zhouyu": "A strikingly handsome refined commander about twenty-five, fair elegant face, smooth cheeks, long bright eyes, hair in a topknot with a silver hair crown and blue silk ribbon, "
+              "wearing a light lamellar breastplate over an elegant azure blue silk Han robe with a wide V-shaped crossed collar over a white inner collar, graceful self-assured expression.",
+    "zhugeliang_child": "A quiet eight-year-old boy, round innocent childlike face, large thoughtful bright eyes, hair in two small childish buns, "
+                        "wearing a plain undyed cotton Han robe with a wide V-shaped crossed collar over a white inner collar, holding a single long white crane feather in his hand, curious serene expression, a wholesome children's portrait.",
+    "zhugeliang": "A tall serene scholar-recluse about twenty-seven, fair jade-like oval face, thin neat mustache and a small short beard, deep calm far-seeing eyes, "
+                  "wearing a blue-grey silk ribbon headscarf and a loose white and pale grey crane-cloak Han robe with a wide V-shaped crossed collar over a white inner collar, holding a white crane feather fan, tranquil wise expression.",
 }
 
 # 面板採用的那一張（art/portraits/名字_01.png）的種子
@@ -66,6 +87,8 @@ PICKED = {
     "wangyun": 423085688, "lvbu": 91771244, "gongsunzan": 995206698, "xushao": 977477452, "xunyu": 1691230166, "huatuo": 1180542187,
     "jiaxu": 1332276510, "dianwei": 387067127, "xuchu": 188747340, "xiahoudun": 1334523700, "mayuanyi": 873563700, "zhangliang": 620231441,
     "zhangbao": 1596361984, "liuyan": 976339152,
+    "guojia": 878460245, "guojia_child": 359637045, "sunce": 1434115042, "sunce_child": 816623829, "zhaoyun": 1452044142,
+    "zhaoyun_child": 81488954, "zhouyu": 938468082, "zhouyu_child": 1869511932, "zhugeliang": 1561059950, "zhugeliang_child": 1229599552,
 }
 
 

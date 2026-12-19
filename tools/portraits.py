@@ -77,6 +77,12 @@ CHARS = {
               "wearing a light lamellar breastplate over an elegant azure blue silk Han robe with a wide V-shaped crossed collar over a white inner collar, graceful self-assured expression.",
     "zhugeliang_child": "A quiet eight-year-old boy, round innocent childlike face, large thoughtful bright eyes, hair in two small childish buns, "
                         "wearing a plain undyed cotton Han robe with a wide V-shaped crossed collar over a white inner collar, holding a single long white crane feather in his hand, curious serene expression, a wholesome children's portrait.",
+    "sunce_teen": "A lively teenage youth of fourteen from a warrior family, soft youthful face with a slightly rounded chin, smooth cheeks, lightly tanned skin, slender neck and slim shoulders, big bright fearless eyes, strong eyebrows, hair in a high topknot with a red cloth band, "
+                  "wearing a dark red hemp Han robe with a wide V-shaped crossed collar over a white inner collar, leather bracers on his forearms, bold cheeky closed-mouth smile.",
+    "zhouyu_teen": "A graceful tall teenage youth of sixteen from a noble family, almost grown, fair elegant longish face, smooth cheeks, slender neck, long bright intelligent eyes, hair neatly gathered in a topknot with a pale blue silk ribbon, "
+                   "wearing a light blue silk Han robe with a wide V-shaped crossed collar over a white inner collar, gentle composed self-assured expression.",
+    "zhugeliang_teen": "A tall slender teenage youth of fifteen, studious, fair jade-like oval face, smooth cheeks, slender neck, deep calm thoughtful eyes, hair in a simple topknot tied with a blue-grey cloth strip, "
+                       "wearing a plain undyed pale grey hemp Han robe with a wide V-shaped crossed collar over a white inner collar, holding a single long white crane feather in his hand, quiet serene expression.",
     "zhugeliang": "A tall serene scholar-recluse about twenty-seven, fair jade-like oval face, thin neat mustache and a small short beard, deep calm far-seeing eyes, "
                   "wearing a blue-grey silk ribbon headscarf and a loose white and pale grey crane-cloak Han robe with a wide V-shaped crossed collar over a white inner collar, holding a white crane feather fan, tranquil wise expression.",
 }
@@ -89,6 +95,7 @@ PICKED = {
     "zhangbao": 1596361984, "liuyan": 976339152,
     "guojia": 878460245, "guojia_child": 359637045, "sunce": 1434115042, "sunce_child": 816623829, "zhaoyun": 1452044142,
     "zhaoyun_child": 81488954, "zhouyu": 938468082, "zhouyu_child": 1869511932, "zhugeliang": 1561059950, "zhugeliang_child": 1229599552,
+    "sunce_teen": 112, "zhouyu_teen": 201, "zhugeliang_teen": 303,
 }
 
 

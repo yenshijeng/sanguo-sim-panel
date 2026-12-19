@@ -27,15 +27,20 @@ function fresh(origin) {
 t('固定頭像：名單上的人有圖檔、貂蟬依年齡換圖、玩家同名不套用', function () {
   var s = fresh('youxia');
   Object.keys(XX.NPC_IMG).forEach(function (n) {
-    [0, 1].forEach(function (k) { [184, 200].forEach(function (y) {
+    [0, 1].forEach(function (k) { [184, 190, 195, 200].forEach(function (y) {
       s.time.year = y; var u = XX.npcImg(n, s, k);
-      assert.strictEqual(/_child/.test(u), !!XX.NPC_BORN[n] && y - XX.NPC_BORN[n] < 18, n + y);
+      assert.strictEqual(/_(child|teen)/.test(u), !!XX.NPC_BORN[n] && y - XX.NPC_BORN[n] < 18, n + y);
       assert.ok(u && fs.existsSync(path.join(root, u.split('?')[0])), n + ' 缺圖 ' + u);
     }); });
   });
   Object.keys(XX.NPC_ALIAS).forEach(function (n) { assert.ok(XX.npcImg(n, s), n); });
   s.time.year = 189; assert.ok(/child/.test(XX.npcImg('貂蟬', s)));
   s.time.year = 190; assert.ok(!/child/.test(XX.npcImg('貂蟬', s)));
+  [[193, '_child'], [194, '_teen'], [198, '_teen'], [199, '']].forEach(function (x) {   /* 諸葛亮 181 年生 */
+    s.time.year = x[0]; assert.strictEqual(XX.npcImg('諸葛亮', s), 'img/npc/zhugeliang' + x[1] + '.webp?v=1');
+  });
+  s.time.year = 188; assert.ok(/sunce_teen_f/.test(XX.npcImg('孫伯符', s, 1)));
+  s.time.year = 190;
   s.npcs['貂蟬'] = { age: 16, ageAt: 190 }; assert.ok(/child/.test(XX.npcImg('貂蟬', s)));
   assert.strictEqual(XX.npcImg('嚴敬', s), ''); assert.strictEqual(XX.npcImg('constructor', s), '');
   s.player.name = '曹操'; assert.strictEqual(XX.npcImg('曹操', s), '');

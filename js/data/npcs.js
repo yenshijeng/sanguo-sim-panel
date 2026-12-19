@@ -15,8 +15,9 @@ XX.NPC_ALIAS = { '盧子幹': '盧植', '皇甫義真': '皇甫嵩', '劉玄德'
   '何遂高': '何進', '袁本初': '袁紹', '袁公路': '袁術', '朱公偉': '朱儁', '董仲穎': '董卓', '王子師': '王允', '呂奉先': '呂布', '公孫伯珪': '公孫瓚', '許子將': '許劭',
   '荀文若': '荀彧', '華元化': '華佗', '賈文和': '賈詡', '許仲康': '許褚', '夏侯元讓': '夏侯惇', '劉君郎': '劉焉',
   '趙子龍': '趙雲', '郭奉孝': '郭嘉', '孫伯符': '孫策', '周公瑾': '周瑜', '諸葛孔明': '諸葛亮' };
-/* 184 年未成年的人：出生年（照世界書）。未滿十八歲用 xxx_child 圖 */
+/* 184 年未成年的人：出生年（照世界書）。未滿十八歲用 xxx_child 圖；NPC_TEEN 的人十三到十七歲改用 xxx_teen 圖 */
 XX.NPC_BORN = { '貂蟬': 172, '趙雲': 168, '郭嘉': 170, '孫策': 175, '周瑜': 175, '諸葛亮': 181 };
+XX.NPC_TEEN = { '孫策': 1, '周瑜': 1, '諸葛亮': 1 };
 /* name 人名、s 存檔、small 要臉部特寫；不在名單上回傳空字串 */
 XX.npcImg = function (name, s, small) {
   var own = Object.prototype.hasOwnProperty;
@@ -27,7 +28,7 @@ XX.npcImg = function (name, s, small) {
   if (own.call(XX.NPC_BORN, key)) {   /* 登記年齡與年份推算取小的 */
     var y = s && s.time ? s.time.year : 184, v = s && s.npcs && s.npcs[name], age = y - XX.NPC_BORN[key];
     if (v && v.age) age = Math.min(age, v.age + Math.max(0, y - (v.ageAt || y)));
-    if (age < 18) f += '_child';
+    if (age < 18) f += age >= 13 && own.call(XX.NPC_TEEN, key) ? '_teen' : '_child';
   }
   return 'img/npc/' + f + (small ? '_f' : '') + '.webp?v=1';
 };

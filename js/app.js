@@ -219,10 +219,10 @@
   }
   function face(name) {
     var n = S && S.npcs[name];
-    var src = XX.npcImg(name) || (n ? (XX.img.src(n.img) || generic(n.race, n.sex)) : '');
+    var src = XX.npcImg(name, S, 1) || (n ? (XX.img.src(n.img) || generic(n.race, n.sex)) : '');
     return pic(src, name, 'fa');
   }
-  function npcPic(name, v) { return XX.npcImg(name) || XX.img.src(v.img); }
+  function npcPic(name, v) { return XX.npcImg(name, S) || XX.img.src(v.img); }
   /* DS 常混用半形標點：中文句子裡的 , ? ! : ; 轉成全形（只轉前後有中文的） */
   var CJK = '[\u3400-\u9fff\u3000-\u303f\uff00-\uffef]';
   var FW = { ',': '，', '?': '？', '!': '！', ':': '：', ';': '；' };

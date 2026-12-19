@@ -37,7 +37,7 @@ XX.img = (function () {
       need(p, 'img', url(pr, 512, 768, seedP), 'player', 384);
     }
     Object.keys(S.npcs).forEach(function (n) {
-      var v = S.npcs[n]; if (!v.look || (XX.npcImg && XX.npcImg(n))) return;   /* 有預製立繪的固定人物不排外部生圖 */
+      var v = S.npcs[n]; if (!v.look || (XX.npcImg && XX.npcImg(n, S))) return;   /* 有預製立繪的固定人物不排外部生圖 */
       var pr = [XX.ART.base, XX.ART.portrait, XX.ART.clean(v.look)].join(', ');
       need(v, 'img', url(pr, 512, 768, hash(n)), 'npc:' + n, 384);
     });

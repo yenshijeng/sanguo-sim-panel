@@ -24,6 +24,22 @@ function fresh(origin) {
   return E.migrate(s);
 }
 
+t('固定頭像：名單上的人有圖檔、貂蟬依年齡換圖、玩家同名不套用', function () {
+  var s = fresh('youxia');
+  Object.keys(XX.NPC_IMG).forEach(function (n) {
+    [0, 1].forEach(function (k) { [184, 200].forEach(function (y) {
+      s.time.year = y; var u = XX.npcImg(n, s, k);
+      assert.ok(u && fs.existsSync(path.join(root, u.split('?')[0])), n + ' 缺圖 ' + u);
+    }); });
+  });
+  Object.keys(XX.NPC_ALIAS).forEach(function (n) { assert.ok(XX.npcImg(n, s), n); });
+  s.time.year = 189; assert.ok(/child/.test(XX.npcImg('貂蟬', s)));
+  s.time.year = 190; assert.ok(!/child/.test(XX.npcImg('貂蟬', s)));
+  s.npcs['貂蟬'] = { age: 16, ageAt: 190 }; assert.ok(/child/.test(XX.npcImg('貂蟬', s)));
+  assert.strictEqual(XX.npcImg('嚴敬', s), ''); assert.strictEqual(XX.npcImg('constructor', s), '');
+  s.player.name = '曹操'; assert.strictEqual(XX.npcImg('曹操', s), '');
+});
+
 t('創角：遊俠在涿縣、184 年正月、有初始人物', function () {
   var s = fresh('youxia');
   assert.strictEqual(s.time.year, 184); assert.strictEqual(s.time.month, 1);

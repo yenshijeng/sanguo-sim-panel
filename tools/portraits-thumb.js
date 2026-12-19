@@ -1,0 +1,18 @@
+/* 把挑好的原圖（art/portraits）縮成面板用的頭像（img/npc）：半身 640、臉部特寫 128。
+   用法：node tools/portraits-thumb.js sharp套件路徑 [名字…]；數字是臉部裁切框 [左, 上, 邊長]，以 1024 原圖的千分比計 */
+var fs = require('fs'), sharp = require(process.argv[2]), only = process.argv.slice(3);
+var L = {
+  hejin: [244, 46, 551], zhangrang: [250, 40, 551], yuanshao: [249, 31, 538], yuanshu: [262, 31, 551], zhujun: [256, 51, 551],
+  dongzhuo: [282, 38, 513], wangyun: [256, 51, 551], lvbu: [256, 21, 538], gongsunzan: [269, 97, 474], xushao: [236, 46, 551],
+  xunyu: [282, 36, 513], huatuo: [287, 82, 487], jiaxu: [251, 77, 513], dianwei: [282, 38, 474], xuchu: [269, 36, 500],
+  xiahoudun: [244, 38, 564], mayuanyi: [244, 82, 551], zhangliang: [295, 56, 526], zhangbao: [256, 51, 551], liuyan: [269, 51, 538]
+};
+(async function () {
+  for (var k in L) {
+    if (only.length && only.indexOf(k) < 0) continue;
+    var src = 'art/portraits/' + k + '_01.png', c = L[k].map(function (v) { return Math.round(v * 1.024); });
+    if (!fs.existsSync(src)) { console.log('缺原圖 ' + src); continue; }
+    await sharp(src).resize(640, 640).webp({ quality: 82 }).toFile('img/npc/' + k + '.webp');
+    await sharp(src).extract({ left: c[0], top: c[1], width: c[2], height: c[2] }).resize(128, 128).webp({ quality: 84 }).toFile('img/npc/' + k + '_f.webp');
+  }
+})();

@@ -3,10 +3,16 @@
 window.XX = window.XX || {};
 XX.NPC_IMG = {
   '盧植': 'luzhi', '皇甫嵩': 'huangfusong', '張角': 'zhangjiao', '劉備': 'liubei', '關羽': 'guanyu', '張飛': 'zhangfei',
-  '曹操': 'caocao', '孫堅': 'sunjian', '貂蟬': 'diaochan'
+  '曹操': 'caocao', '孫堅': 'sunjian', '貂蟬': 'diaochan',
+  '何進': 'hejin', '張讓': 'zhangrang', '袁紹': 'yuanshao', '袁術': 'yuanshu', '朱儁': 'zhujun', '董卓': 'dongzhuo', '王允': 'wangyun',
+  '呂布': 'lvbu', '公孫瓚': 'gongsunzan', '許劭': 'xushao',
+  '荀彧': 'xunyu', '華佗': 'huatuo', '賈詡': 'jiaxu', '典韋': 'dianwei', '許褚': 'xuchu', '夏侯惇': 'xiahoudun', '馬元義': 'mayuanyi',
+  '張梁': 'zhangliang', '張寶': 'zhangbao', '劉焉': 'liuyan'
 };
 /* AI 用「姓＋字」登記時也認得 */
-XX.NPC_ALIAS = { '盧子幹': '盧植', '皇甫義真': '皇甫嵩', '劉玄德': '劉備', '關雲長': '關羽', '張翼德': '張飛', '張益德': '張飛', '曹孟德': '曹操', '孫文臺': '孫堅', '孫文台': '孫堅' };
+XX.NPC_ALIAS = { '盧子幹': '盧植', '皇甫義真': '皇甫嵩', '劉玄德': '劉備', '關雲長': '關羽', '張翼德': '張飛', '張益德': '張飛', '曹孟德': '曹操', '孫文臺': '孫堅', '孫文台': '孫堅',
+  '何遂高': '何進', '袁本初': '袁紹', '袁公路': '袁術', '朱公偉': '朱儁', '董仲穎': '董卓', '王子師': '王允', '呂奉先': '呂布', '公孫伯珪': '公孫瓚', '許子將': '許劭',
+  '荀文若': '荀彧', '華元化': '華佗', '賈文和': '賈詡', '許仲康': '許褚', '夏侯元讓': '夏侯惇', '劉君郎': '劉焉' };
 /* name 人名、s 存檔、small 要臉部特寫；不在名單上回傳空字串 */
 XX.npcImg = function (name, s, small) {
   var own = Object.prototype.hasOwnProperty;

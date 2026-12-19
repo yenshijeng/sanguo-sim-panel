@@ -29,4 +29,4 @@ LunaTalk「三國立志傳：亂世不保底」三欄全接管面板（第一階
 - `node test/engine.test.js`：引擎測試（不需瀏覽器）。
 - `test/host.html`：假 LunaTalk 聊天頁。開本機伺服器（`python -m http.server 8765`），瀏覽 `http://localhost:8765/test/host.html?roleId=test-role`，載入器照正式原始碼、面板網址換成本機。
 
-第一階段沒有勢力經營與攻城地圖。九位演義名人（盧植、皇甫嵩、張角、劉備、關羽、張飛、曹操、孫堅、貂蟬）有固定頭像（`js/data/npcs.js`、`img/npc`）；其餘人物與兵器坐騎圖由免費生圖服務即時產生，失敗時顯示文字。
+第一階段沒有勢力經營與攻城地圖。二十九位演義名人有固定頭像（名單在 `js/data/npcs.js`，圖在 `img/npc`，畫圖與縮圖用 `tools/portraits.py`、`tools/portraits-thumb.js`）；其餘人物與兵器坐騎圖由免費生圖服務即時產生，失敗時顯示文字。

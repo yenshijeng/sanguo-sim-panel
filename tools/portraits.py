@@ -77,6 +77,8 @@ CHARS = {
               "wearing a light lamellar breastplate over an elegant azure blue silk Han robe with a wide V-shaped crossed collar over a white inner collar, graceful self-assured expression.",
     "zhugeliang_child": "A quiet eight-year-old boy, round innocent childlike face, large thoughtful bright eyes, hair in two small childish buns, "
                         "wearing a plain undyed cotton Han robe with a wide V-shaped crossed collar over a white inner collar, holding a single long white crane feather in his hand, curious serene expression, a wholesome children's portrait.",
+    "diaochan_teen": "A studious sixteen-year-old student, tall for her age, longish oval face, natural bare face, gentle bright intelligent eyes, black hair parted in the middle and gathered into one simple low bun with a dark cloth ribbon and a plain wooden hairpin, "
+                     "fully clothed in a plain modest undyed grey-white hemp Han robe with a high-closed V-shaped crossed collar over a white inner collar, long loose sleeves, holding a closed blank rolled bamboo slip scroll in front of her, quiet thoughtful expression, a wholesome dignified portrait of a student.",
     "sunce_teen": "A lively teenage youth of fourteen from a warrior family, soft youthful face with a slightly rounded chin, smooth cheeks, lightly tanned skin, slender neck and slim shoulders, big bright fearless eyes, strong eyebrows, hair in a high topknot with a red cloth band, "
                   "wearing a dark red hemp Han robe with a wide V-shaped crossed collar over a white inner collar, leather bracers on his forearms, bold cheeky closed-mouth smile.",
     "zhouyu_teen": "A graceful tall teenage youth of sixteen from a noble family, almost grown, fair elegant longish face, smooth cheeks, slender neck, long bright intelligent eyes, hair neatly gathered in a topknot with a pale blue silk ribbon, "
@@ -95,7 +97,7 @@ PICKED = {
     "zhangbao": 1596361984, "liuyan": 976339152,
     "guojia": 878460245, "guojia_child": 359637045, "sunce": 1434115042, "sunce_child": 816623829, "zhaoyun": 1452044142,
     "zhaoyun_child": 81488954, "zhouyu": 938468082, "zhouyu_child": 1869511932, "zhugeliang": 1561059950, "zhugeliang_child": 1229599552,
-    "sunce_teen": 112, "zhouyu_teen": 201, "zhugeliang_teen": 303,
+    "sunce_teen": 112, "zhouyu_teen": 201, "zhugeliang_teen": 303, "diaochan_teen": 411,
 }
 
 

@@ -9,7 +9,7 @@ var L = {
   guojia: [295, 31, 462], sunce: [269, 26, 513], sunce_child: [256, 64, 513], zhaoyun: [269, 38, 513], zhouyu: [256, 26, 500],
   zhouyu_child: [244, 56, 500], zhugeliang: [282, 56, 500], zhugeliang_child: [282, 90, 474],
   guojia_child: [276, 64, 487], zhaoyun_child: [277, 36, 474],
-  sunce_teen: [263, 36, 500], zhouyu_teen: [258, 31, 474], zhugeliang_teen: [282, 26, 451]
+  sunce_teen: [263, 36, 500], zhouyu_teen: [258, 31, 474], zhugeliang_teen: [282, 26, 451], diaochan_teen: [280, 38, 440]
 };
 (async function () {
   for (var k in L) {

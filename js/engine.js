@@ -868,12 +868,14 @@ XX.engine = (function () {
     if (a.lv >= XX.ART_LV.length - 1) a.prog = 0;
     return ups;
   }
-  /* 研習 target：五維之一，或一門技藝的名字；months 1–12 */
+  /* 研習 target：五維之一，或一門技藝的名字；months 1–12，或 'xun'（一旬＝10 日，算三分之一個月） */
+  function studyLabel(m) { return m < 1 ? '一旬' : m + '個月'; }
   function study(s, target, months, tutor) {
-    months = Math.max(1, Math.min(12, months | 0));
+    months = months === 'xun' ? 1 / 3 : Math.max(1, Math.min(12, months | 0));
     var t = teacher(s), before, after, gain = 0, art = null, fee = 0;
-    tutor = !!tutor && !t && STATS().indexOf(target) >= 0 && s.money >= XX.TUTOR_FEE * months;
-    if (tutor) { fee = XX.TUTOR_FEE * months; s.money -= fee; }
+    var fee0 = Math.round(XX.TUTOR_FEE * months);
+    tutor = !!tutor && !t && STATS().indexOf(target) >= 0 && s.money >= fee0;
+    if (tutor) { fee = fee0; s.money -= fee; }
     if (STATS().indexOf(target) >= 0) {
       before = s.player.stats[target];
       gain = addStatProg(s, target, studyRate(s, target, tutor) * months);
@@ -883,10 +885,10 @@ XX.engine = (function () {
       if (!art) return null;
       before = XX.ART_LV[art.lv]; gain = addArtProg(s, art, months); after = XX.ART_LV[art.lv];
     }
-    var fired = advance(s, 'month', months);
+    var fired = months < 1 ? advance(s, 'day', 10) : advance(s, 'month', months);
     /* 傷勢由 advance 的自然好轉處理，這裡不再另外算 */
-    log(s, '研習' + target + months + '個月' + (t ? '（' + t + '指點）' : fee ? '（延請先生，束脩' + fee + '錢）' : '') + '：' + before + '→' + after + '。');
-    return { target: target, months: months, before: before, after: after, gain: gain, teacher: t, fee: fee, fired: fired, art: !!art };
+    log(s, '研習' + target + studyLabel(months) + (t ? '（' + t + '指點）' : fee ? '（延請先生，束脩' + fee + '錢）' : '') + '：' + before + '→' + after + '。');
+    return { target: target, months: months, label: studyLabel(months), before: before, after: after, gain: gain, teacher: t, fee: fee, fired: fired, art: !!art };
   }
   /* ---------- 劇情與面板對帳（兵數、傷勢）----------
      AI 在正文寫了自己部下剩多少人、自己的傷好了或加重，卻沒送事件時，跳一張卡讓玩家決定照劇情改，或照面板請 AI 下回合更正。

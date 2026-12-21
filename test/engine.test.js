@@ -337,6 +337,11 @@ t('傷勢會自然好轉；瀕死可以隱居養傷但專心項目沒進度', fu
   var r = E.seclude(s, 2, '政治'); assert.strictEqual(s.hurt, '重傷'); assert.strictEqual(r.after, z0, '瀕死期間沒有進度');
   s = fresh(); s.hurt = '重傷'; s.money = 99999; E.seclude(s, 4, ''); assert.strictEqual(s.hurt, '無', '靜養四個月：重傷→輕傷→無，不和自然好轉重複算');
   assert.ok(/傷勢規則/.test(JSON.stringify(E.compact(fresh()))));
+  s = fresh(); s.time = { year: 184, month: 1, day: 1, shi: '辰' }; var k0 = s.player.stats['政治'], p0 = s.sprog['政治'] || 0;
+  var xr = E.study(s, '政治', 'xun'); assert.strictEqual(xr.label, '一旬'); assert.strictEqual(s.time.day, 11); assert.strictEqual(s.time.month, 1);
+  assert.ok(s.player.stats['政治'] + (s.sprog['政治'] || 0) > k0 + p0, '一旬有進度');
+  E.study(s, '政治', 'xun'); E.study(s, '政治', 'xun'); assert.strictEqual(s.time.month, 2, '三旬滿一個月'); assert.strictEqual(s.time.day, 1);
+  s.money = 99999; x = E.study(s, '政治', 'xun', true); assert.strictEqual(x.fee, Math.round(XX.TUTOR_FEE / 3));
   s = fresh(); s.hurt = '重傷'; s.money = 99999; E.study(s, '政治', 3); assert.strictEqual(s.hurt, '輕傷', '研習三個月只好一級，不重複算');
 });
 t('劇情對帳：中文數字', function () {

@@ -1594,16 +1594,17 @@
       modal('<h3>📚 研習</h3><p class="small">在' + esc(S.place || '原地') + '專心研習一項能力或技藝。' + (t ? '師父' + esc(t) + '在身邊，速度 ×1.5。' : '身邊沒有師父。') + '離天賦上限越近越慢。每 3 個月養傷一級。</p>' +
         '<div class="chips">' + targets().map(function (k) { return chip('stg', k, sel === k, esc(k) + (XX.STATS.indexOf(k) >= 0 ? ' ' + S.player.stats[k] + '/' + S.player.pot[k] : '')); }).join('') + '</div>' +
         '<p class="small">' + (isStat ? (rate ? '每月約 +' + (Math.round(rate * 10) / 10) : '已到天賦上限，研習不會再進步。') : '技藝每升一級要（目前等級＋1）×3 個月。') + '</p>' +
-        '<div class="chips">' + [1, 3, 6, 12].map(function (m) { return '<button data-mon="' + m + '"' + (tutor && XX.TUTOR_FEE * m > S.money ? ' disabled' : '') + '>' + m + ' 個月' + (isStat && rate ? '<br><small>約 +' + Math.floor(rate * m) + '</small>' : '') + (tutor ? '<br><small>束脩 ' + XX.TUTOR_FEE * m + '</small>' : '') + '</button>'; }).join('') + '</div>' +
+        '<div class="chips">' + ['xun', 1, 3, 6, 12].map(function (m) { var k = m === 'xun' ? 1 / 3 : m, fee = Math.round(XX.TUTOR_FEE * k), g = Math.floor(rate * k); return '<button data-mon="' + m + '"' + (tutor && fee > S.money ? ' disabled' : '') + '>' + (m === 'xun' ? '一旬（10 日）' : m + ' 個月') + (isStat && rate ? '<br><small>' + (g ? '約 +' + g : '略有進境') + '</small>' : '') + (tutor ? '<br><small>束脩 ' + fee + '</small>' : '') + '</button>'; }).join('') + '</div>' +
         (canTu ? '<p><label class="ck"><input type="checkbox" id="stTu"' + (tutor ? ' checked' : '') + '> 花錢延請先生（每月束脩 ' + XX.TUTOR_FEE + ' 錢，速度 ×1.3；你有 ' + S.money + ' 錢）</label></p>' : ''));
       if ($('stTu')) $('stTu').onchange = function () { tutor = this.checked; draw(); };
       $('mBody').onclick = function (e) {
         var g = e.target.closest('[data-stg]'); if (g) { sel = g.dataset.stg; draw(); return; }
         var b = e.target.closest('[data-mon]'); if (!b || b.disabled) return;
-        if (tutor && S.money < XX.TUTOR_FEE * +b.dataset.mon) return toast('錢不夠付束脩');
-        var pre = RW.snap(), r = E.study(S, sel, +b.dataset.mon, tutor); closeModal(); $('mBody').onclick = null;
+        var mon = b.dataset.mon === 'xun' ? 'xun' : +b.dataset.mon;
+        if (tutor && S.money < Math.round(XX.TUTOR_FEE * (mon === 'xun' ? 1 / 3 : mon))) return toast('錢不夠付束脩');
+        var pre = RW.snap(), r = E.study(S, sel, mon, tutor); closeModal(); $('mBody').onclick = null;
         if (!r) return toast('找不到這門技藝');
-        act('【研習】研習' + r.target + r.months + '個月' + (r.teacher ? '，' + r.teacher + '在旁指點' : r.fee ? '，花' + r.fee + '錢延請了先生' : '') + '，' + r.before + '→' + r.after + '。' + SEP + '研習地點：' + (S.place || '原地') + '。期間天下大事：' + firedTxt(r.fired) + '請描寫研習的過程與心得，不改變結果；時間與成長面板已算好，不要再送 time、exp。', pre, ['time', 'exp', 'troops'].concat(r.fee ? ['money'] : []));
+        act('【研習】研習' + r.target + r.label + (r.teacher ? '，' + r.teacher + '在旁指點' : r.fee ? '，花' + r.fee + '錢延請了先生' : '') + '，' + (r.before === r.after ? '略有心得，' + r.target + '仍是' + r.before + '（進度有累積）' : r.before + '→' + r.after) + '。' + SEP + '研習地點：' + (S.place || '原地') + '。期間天下大事：' + firedTxt(r.fired) + '請描寫研習的過程與心得，不改變結果；時間與成長面板已算好，不要再送 time、exp。', pre, ['time', 'exp', 'troops'].concat(r.fee ? ['money'] : []));
       };
     }
     draw();

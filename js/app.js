@@ -27,9 +27,9 @@
   /* ---------- 存檔 ---------- */
   function key() { return 'conv:' + (conv || 'none'); }
   /* 回溯／重說／改寫（共用模組 LTRewind）：最近 10 回合的快照，平台刪掉或換掉訊息時把數值退回去 */
-  var RW = window.LTRewind;
+  var RW = window.LTRewind, KEEP = ['ver', 'conv', 'created', 'runSig', 'runV', 'uSeen', 'opt', 'seq'];
   RW.init({ get: function () { return S; }, set: function (s) { S = E.migrate(s); save(); render(); checkEnd(); }, store: ST,
-    key: function () { return 'rw:' + (conv || 'none'); }, keep: ['ver', 'conv', 'created', 'runSig', 'runV', 'uSeen', 'opt', 'seq'], toast: function (m) { toast(m); }, max: 10 });
+    key: function () { return 'rw:' + (conv || 'none'); }, keep: KEEP, toast: function (m) { toast(m); }, max: 10 });
   function save() {
     if (!S) return;
     if (curRv && S.runSig === curRun) S.runV = curRv;
@@ -81,7 +81,7 @@
     if (id !== conv || (role || '') !== curRole) cloudSwitch();
     curRole = role || '';
     conv = id; userCnt = u; curRun = run || '';
-    RW.load();
+    RW.load(); loadAct();
     ST.get(key()).then(function (s) {
       /* 儲存空間讀不到，但面板手上就是這個對話的角色：照用 */
       if (!s && same && S === mine) { s = JSON.parse(JSON.stringify(S)); ST.set(key(), s); }
@@ -92,7 +92,7 @@
       if (s && curRun && s.runSig !== undefined && (s.runV | 0) !== curRv) { if (curRv > (s.runV | 0)) { s.runSig = curRun; s.runV = curRv; ST.set(key(), s); } }
       else if (s && curRun && s.runSig !== undefined && s.runSig !== curRun) {
         ST.set(key() + '~old~' + (s.runSig || '0'), s);
-        s = null; ST.del(key()); RW.clear();
+        s = null; ST.del(key()); RW.clear(); setAct(null);
         toast('偵測到這個對話重新開始，舊角色已備份');
       }
       /* 平台的「刪除」是清空整段對話、對話編號不變：畫面只剩開場白，存檔卻已經玩過（或是 10 分鐘前建立的舊存檔）→ 當成重新開始，舊角色備份起來 */
@@ -120,7 +120,7 @@
     $('wpNew').onclick = function () {
       delete $('modal').dataset.wipe;
       ST.set(key() + '~old~' + Date.now(), S); ST.del(key()); clearTimeout(bakT); post({ t: 'bak', conv: conv, code: '' });
-      S = null; RW.clear(); render(); arm(); closeModal(); toast('舊角色已備份：' + nm); openCreate();
+      S = null; RW.clear(); setAct(null); render(); arm(); closeModal(); toast('舊角色已備份：' + nm); openCreate();
     };
   }
   /* 找回這個對話被備份起來的舊角色（~old~），挑最新的一份 */
@@ -153,7 +153,7 @@
     if (cut) r.msg = (r.msg ? r.msg + '；' : '') + '略過 ' + cut + ' 筆面板已算過的事件';
     /* 劇情寫了兵數或傷勢、卻沒送事件：跳對帳卡（這回合已送過 troops／hurt 或面板代算過的就不比） */
     if (d.story && E.syncScan(S, d.story, seenT)) r.msg = (r.msg ? r.msg + '；' : '') + '劇情與面板有出入，請看右欄';
-    S.evd = (S.evd || []).concat(d.id).slice(-40);
+    S.evd = (S.evd || []).concat(d.id).slice(-40); replied();
     save(); render();
     post({ t: 'ingested', id: d.id, status: 'ok', msg: r.msg });
     if (r.msg) toast(r.msg);
@@ -163,7 +163,7 @@
   /* AI 這回合沒送任何事件：照樣拿正文和面板對帳（同一則只比一次） */
   function onStory(d) {
     if (!S || !d.id || (S.evd || []).indexOf(d.id) >= 0) return;
-    S.evd = (S.evd || []).concat(d.id).slice(-40);
+    S.evd = (S.evd || []).concat(d.id).slice(-40); replied();
     if (E.syncScan(S, d.story, S.block || [])) toast('劇情與面板有出入，請看右欄');
     save(); render();
   }
@@ -188,10 +188,10 @@
     if (q === 'explore') draft('我在' + place + '四處走走，打聽消息。');
     else if (q === 'trade') draft('我去' + place + '的市集看看有什麼可以買賣。');
     else if (q === 'look') draft('我停下腳步，仔細觀察四周。');
-    else if (q === 'study') openStudy();
-    else if (q === 'seclude') openSeclude();
-    else if (q === 'promote') openPromote();
-    else if (q === 'battle') openBattle();
+    else if (q === 'study') guard(openStudy);
+    else if (q === 'seclude') guard(openSeclude);
+    else if (q === 'promote') guard(openPromote);
+    else if (q === 'battle') guard(openBattle);
   });
 
   function setBusy(v) {
@@ -662,7 +662,7 @@
         if (S) ST.set(key() + '~old~' + Date.now(), S);
         var s = E.migrate(JSON.parse(JSON.stringify(o.s))); s.conv = conv; s.runSig = curRun; s.uSeen = userCnt;
         if (o.mine) ST.del(o.k);
-        S = s; RW.clear(); save(); render(); arm(); closeModal(); $('mBody').onclick = null; toast('已換回：' + s.player.name);
+        S = s; RW.clear(); setAct(null); save(); render(); arm(); closeModal(); $('mBody').onclick = null; toast('已換回：' + s.player.name);
       };
     }).catch(function () { toast('讀取備份失敗'); });
   }
@@ -673,8 +673,9 @@
       '<p class="small">存檔跟著這個對話。換新對話時可以用匯入接續。</p>' +
       '<div id="mCloud" class="cloud"></div>' +
       '<p><label class="ck"><input type="checkbox" id="mArt"' + (S && S.opt && S.opt.art === false ? '' : ' checked') + '> 自動畫人物立繪與兵器坐騎圖（免費生圖服務，忙線時會慢慢補）</label></p>' +
-      '<p><label class="ck"><input type="checkbox" id="mBtn"' + (btnSend() ? ' checked' : '') + '> 劇情選項按了直接送出（不勾：先填進輸入框，可以改了再送）</label></p>' +
+      '<p><label class="ck"><input type="checkbox" id="mBtn"' + (btnSend() ? ' checked' : '') + '> 劇情選項與面板按鈕按了直接送出（不勾：先填進輸入框，可以改了再送）</label></p>' +
       '<p><label class="ck"><input type="checkbox" id="mMus"' + (window.SGMusic && SGMusic.cfg.on ? ' checked' : '') + '> 背景音樂（預設關閉）</label> <input type="range" id="mMusV" min="0" max="100" value="' + Math.round((window.SGMusic ? SGMusic.cfg.vol : 0.5) * 100) + '" style="vertical-align:middle;width:110px"></p>' +
+      (S && lastAct ? '<p><button class="btn" id="mUndo">撤回上一步：' + esc(lastAct.what) + '（' + agoTxt(lastAct.at) + '）</button><br><span class="small">對話裡回溯了面板送出的訊息、面板數值卻沒退回時用</span></p>' : '') +
       '<p><button class="btn" id="mOld">找回先前的角色</button></p>' +
       '<p><button class="btn" id="mReset" style="border-color:var(--red);color:var(--red)">刪除這個對話的角色，重新創角</button></p>');
     $('mOld').onclick = openOld;
@@ -682,7 +683,11 @@
     $('mMusV').oninput = function () { if (window.SGMusic) SGMusic.setVol(this.value / 100); };
     renderCloud();
     $('mArt').onchange = function () { if (!S) return; S.opt.art = this.checked; save(); toast(this.checked ? '已開啟自動配圖' : '已關閉自動配圖'); };
-    $('mBtn').onchange = function () { try { localStorage.setItem('sz-btnsend', this.checked ? '1' : '0'); } catch (e) {} toast(this.checked ? '選項按了直接送出' : '選項會先填進輸入框，可以改了再送'); };
+    $('mBtn').onchange = function () { try { localStorage.setItem('sz-btnsend', this.checked ? '1' : '0'); } catch (e) {} toast(this.checked ? '選項與面板按鈕按了直接送出' : '選項與面板按鈕會先填進輸入框，可以改了再送'); };
+    if ($('mUndo')) $('mUndo').onclick = function () {
+      if (!confirm('撤回' + lastAct.what + '？面板回到按之前的數值，之後在面板做的事也會一起退回；對話內容不會跟著變，要的話請自己在對話裡回溯那則訊息。')) return;
+      closeModal(); undoAct();
+    };
     $('mExp').onclick = function () { if (!S) return toast('沒有角色'); expCode(function (code) { $('mCode').value = code; $('mCode').select(); toast('存檔碼已產生，按「複製」帶走'); }); };
     $('mCopy').onclick = function () { copyBox($('mCode')); };
     $('mImp').onclick = function () {
@@ -691,7 +696,7 @@
     $('mReset').onclick = function () {
       if (!confirm('確定刪除這個對話的角色？（會先備份，之後可以從「找回先前的角色」換回來）')) return;
       if (S) ST.set(key() + '~old~' + Date.now(), S);
-      ST.del(key()); clearTimeout(bakT); post({ t: 'bak', conv: conv, code: '' }); S = null; RW.clear(); render(); arm(); closeModal(); openCreate();
+      ST.del(key()); clearTimeout(bakT); post({ t: 'bak', conv: conv, code: '' }); S = null; RW.clear(); setAct(null); render(); arm(); closeModal(); openCreate();
     };
   }
 
@@ -714,7 +719,7 @@
   }
   /* 把讀到的存檔（存檔碼、沿用、找回、雲端）套用到這個對話 */
   function applySave(s, msg) {
-    s = impFix(E.migrate(s)); s.conv = conv; s.runSig = curRun; s.uSeen = userCnt; S = s; RW.clear();
+    s = impFix(E.migrate(s)); s.conv = conv; s.runSig = curRun; s.uSeen = userCnt; S = s; RW.clear(); setAct(null);
     delete $('modal').dataset.lock; save(); render(); closeModal(); toast(msg + s.player.name); checkEnd();
     return true;
   }
@@ -1039,10 +1044,10 @@
         });
       }
       if (last) $('nsLast').onclick = function () {
-        ST.get('conv:' + last.conv).then(function (s) { if (!s) return toast('找不到最近的存檔'); s.conv = conv; s.runSig = curRun; s.uSeen = userCnt; S = s; RW.clear(); save(); render(); closeModal(); toast('已沿用：' + s.player.name); });
+        ST.get('conv:' + last.conv).then(function (s) { if (!s) return toast('找不到最近的存檔'); s.conv = conv; s.runSig = curRun; s.uSeen = userCnt; S = s; RW.clear(); setAct(null); save(); render(); closeModal(); toast('已沿用：' + s.player.name); });
       };
       if (old) $('nsOld').onclick = function () {
-        var s = E.migrate(old.s); s.conv = conv; s.runSig = curRun; s.uSeen = userCnt; S = s; RW.clear(); save(); render(); closeModal(); toast('已找回：' + s.player.name);
+        var s = E.migrate(old.s); s.conv = conv; s.runSig = curRun; s.uSeen = userCnt; S = s; RW.clear(); setAct(null); save(); render(); closeModal(); toast('已找回：' + s.player.name);
       };
       $('nsImp').onclick = openMenu;
       $('nsNew').onclick = openCreate;
@@ -1329,7 +1334,7 @@
   var ME_ASK = '本回合 szs 必須包含 me 事件，用英文寫我的外貌與穿著（東漢末年的服飾）';
   function finishCreate() {
     var o = org();
-    S = E.create({ origin: cc.origin, name: cc.name, gender: cc.gender, stats: cc.st.stats, pot: cc.st.pot, trait: cc.trait, look: cc.look, outfit: cc.outfit, rels: cc.rels, bg: bgOut() }, conv); S.uSeen = 0; RW.clear();
+    S = E.create({ origin: cc.origin, name: cc.name, gender: cc.gender, stats: cc.st.stats, pot: cc.st.pot, trait: cc.trait, look: cc.look, outfit: cc.outfit, rels: cc.rels, bg: bgOut() }, conv); S.uSeen = 0; RW.clear(); setAct(null);
     S.runSig = curRun;
     delete $('modal').dataset.lock; closeModal();
     save(); render();
@@ -1339,7 +1344,7 @@
       relsTxt() + bgTxt(o.place) + SEP + '請從這個開局寫起：' + o.hook +
       '\n（隨身物品、技藝與出身人物已在面板上，不要再給一次；' + ME_ASK + '。）';
     t = splitMsg(t); arm();
-    post({ t: 'fill', text: t, send: true, keep: true });
+    sendMode(t);
   }
 
   /* ---------- 進階創角（資料在 js/data/adv.js）---------- */
@@ -1506,7 +1511,7 @@
   }
   function finishAdv() {
     var a = cc.a, A = advBuild(), ST2 = aStats(), tr = a.pickTrait ? a.trait : rollTrait(aBg() || XX.ORIGINS[0]);
-    S = E.create({ name: cc.name, gender: cc.gender, stats: ST2.stats, pot: ST2.pot, trait: tr, look: cc.look, outfit: cc.outfit, rels: cc.rels, bg: bgOut(), adv: A }, conv); S.uSeen = 0; RW.clear();
+    S = E.create({ name: cc.name, gender: cc.gender, stats: ST2.stats, pot: ST2.pot, trait: tr, look: cc.look, outfit: cc.outfit, rels: cc.rels, bg: bgOut(), adv: A }, conv); S.uSeen = 0; RW.clear(); setAct(null);
     S.runSig = curRun;
     delete $('modal').dataset.lock; closeModal();
     save(); render();
@@ -1520,21 +1525,61 @@
       '\n（隨身物品、技藝、師父、主公、仇家與債務已在面板上，不要再給一次；' + ME_ASK + (A.mentor ? '；師父第一次出場時用 npc 事件補上 where、plan、look' : '') + '。）';
     cc.mode = 'quick';
     t = splitMsg(t); arm();
-    post({ t: 'fill', text: t, send: true, keep: true });
+    sendMode(t);
   }
 
   /* ---------- 待收下（兵馬、招攬授官要玩家按；應命／婉拒會送一句話給 AI）---------- */
   $('pending').addEventListener('click', function (e) {
     var f = e.target.closest('[data-foe]');
-    if (f && S) { if (f.dataset.foe === 'go') openBattle(); else { delete S.foe; save(); render(); } return; }
+    if (f && S) { if (f.dataset.foe === 'go') guard(openBattle); else { delete S.foe; save(); render(); } return; }
     var b = e.target.closest('[data-pend]'); if (!b || !S) return;
-    var pk = (S.pending[+b.dataset.pend] || {}).kind, pre = RW.snap(), msg = E.resolvePending(S, +b.dataset.pend, b.dataset.ok === '1');
+    var p0 = S.pending[+b.dataset.pend] || {};
+    if ((p0.kind === 'duel' || p0.kind === 'offer') && !guard.ok) return guard(function () { guard.ok = 1; try { b.click(); } finally { guard.ok = 0; } });
+    var pk = p0.kind, pre = RW.snap(), msg = E.resolvePending(S, +b.dataset.pend, b.dataset.ok === '1');
     if (msg && pk === 'duel') act(msg, pre, ['hurt', 'fame', 'merit', 'exp', 'duel']);
     else if (msg) act(msg + (msg.indexOf(SEP) < 0 ? SEP : '') + '面板已更新官職與主公，請寫出後續。', pre); else { save(); render(); }
   });
 
   /* ---------- 研習、隱居、升遷 ---------- */
-  function act(text, pre, block) { text = splitMsg(text); if (block) S.block = block; else delete S.block; RW.sent(text, pre); save(); render(); post({ t: 'fill', text: text, send: true, keep: true }); checkEnd(); }
+  function act(text, pre, block) {
+    text = splitMsg(text); if (block) S.block = block; else delete S.block; RW.sent(text, pre);
+    setAct({ text: text, note: turnNote, pre: pre, at: Date.now(), open: true, what: (text.match(/^【[^】]+】/) || [text.slice(0, 12)])[0] });
+    save(); render(); sendMode(text); checkEnd();
+  }
+
+  /* ---------- 面板按鈕先改數值、再送訊息（技術手冊 07 章 7-4）----------
+     記下最後一個面板行動送出的文字與按之前的數值。還沒收到 AI 回覆（網站卡住、斷線、只填進輸入框沒送）時又按面板行動，
+     先問玩家：重送同一則（數值不再變）、撤回、或 AI 其實回了照常進行。存檔與設定裡另有「撤回上一步」 */
+  var lastAct = null;
+  function actKey() { return 'act:' + (conv || 'none'); }
+  function loadAct() { var k = actKey(); lastAct = null; Promise.resolve(ST.get(k)).then(function (a) { if (k === actKey()) lastAct = a && a.pre ? a : null; }).catch(function () {}); }
+  function setAct(a) { lastAct = a; try { if (a) ST.set(actKey(), a); else ST.del(actKey()); } catch (e) {} }
+  function replied() { if (lastAct && lastAct.open) { lastAct.open = false; setAct(lastAct); } }
+  /* 面板送訊息一律照「送出方式」設定：直接送出，或先填進輸入框 */
+  function sendMode(text) { post({ t: 'fill', text: text, send: btnSend(), keep: true }); }
+  function agoTxt(t) { var m = Math.round((Date.now() - t) / 60000); return m < 1 ? '剛才' : m < 60 ? m + ' 分鐘前' : Math.round(m / 60) + ' 小時前'; }
+  function undoAct() {
+    if (!lastAct || !S) return;
+    var s = JSON.parse(JSON.stringify(lastAct.pre)), w = lastAct.what;
+    KEEP.concat(['evd']).forEach(function (k) { if (k in S) s[k] = S[k]; else delete s[k]; });
+    delete s.block; turnNote = '';
+    S = E.migrate(s); setAct(null); save(); render(); checkEnd();
+    toast('已撤回' + w + '，面板數值回到按之前');
+  }
+  function guard(go) {
+    if (!S) return;
+    if (busy) return toast('AI 還在回覆，等它寫完再按');
+    if (!lastAct || !lastAct.open) return go();
+    var a = lastAct;
+    modal('<h3>上一個行動還沒收到回覆</h3><p>' + esc(a.what) + '（' + agoTxt(a.at) + '）的數值面板已經算好了，但還沒收到 AI 的回覆。可能是網站卡住、斷線，或訊息只填進輸入框、沒有送出。</p>' +
+      '<p><button class="btn" id="gwRe">重新送出那則訊息</button> 數值不再變一次</p>' +
+      '<p><button class="btn" id="gwUndo">撤回</button> 面板回到按之前；對話內容不會跟著變</p>' +
+      '<p><button class="btn pri" id="gwGo">AI 其實回了，照常進行</button></p>' +
+      '<div class="nav"><button class="btn" data-a="close">取消</button></div>');
+    $('gwRe').onclick = function () { closeModal(); turnNote = a.note || ''; arm(); sendMode(a.text); };
+    $('gwUndo').onclick = function () { closeModal(); undoAct(); };
+    $('gwGo').onclick = function () { closeModal(); replied(); go(); };
+  }
   function firedTxt(f) {
     if (!f || !f.length) return '這段期間沒有大事。';
     return f.map(function (x) { return E.dateLabel(x.y, x.m) + x.name + '（' + x.where + '）' + (x.broken ? '［前提已破' + (x.res ? '，玩家參戰，' + x.res : '') + '，請依當下局勢推演］' : x.prior && x.prior.length ? '［先前「' + x.prior.join('」「') + '」沒有照演義發生，細節以當下局勢為準］' : ''); }).join('；') + '。';
@@ -1763,7 +1808,7 @@
     $('endCopy').onclick = function () { copyBox($('endCode')); };
     $('endNew').onclick = function () {
       if (!confirm('刪除這個角色？建議另開新對話再創角。')) return;
-      ST.del(key()); clearTimeout(bakT); post({ t: 'bak', conv: conv, code: '' }); S = null; RW.clear(); delete $('modal').dataset.lock; render(); arm(); openCreate();
+      ST.del(key()); clearTimeout(bakT); post({ t: 'bak', conv: conv, code: '' }); S = null; RW.clear(); setAct(null); delete $('modal').dataset.lock; render(); arm(); openCreate();
     };
   }
 

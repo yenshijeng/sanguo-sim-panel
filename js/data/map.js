@@ -106,9 +106,11 @@ XX.OWNERS = [
   [184, 6, { xu: '漢', runan: '漢' }],
   [184, 11, { julu: '漢', jincheng: '韓遂' }],
   [185, 1, { wan: '漢', anding: '韓遂' }],
+  [187, 1, { jiaozhi: '士燮' }],   /* 士燮任交趾太守 */
+  [188, 6, { xiapi: '陶謙', pengcheng: '陶謙', xiaopei: '陶謙' }],   /* 陶謙任徐州刺史，平徐州黃巾 */
   [189, 3, { ji: '劉虞', zhuo: '劉虞' }],   /* 劉虞任幽州牧，平張純之亂，治薊 */
-  [189, 9, { luoyang: '董卓', changan: '董卓', chencang: '董卓', hongnong: '董卓' }],
-  [190, 1, { nanpi: '袁紹', chenliu: '曹操', wan: '袁術', changsha: '孫堅', beiping: '公孫瓚', xiangyang: '劉表', jiangling: '劉表', jiangxia: '劉表', chengdu: '劉焉', jiangzhou: '劉焉', shangdang: '張楊', beihai: '孔融' }],
+  [189, 9, { luoyang: '董卓', changan: '董卓', chencang: '董卓', hongnong: '董卓', ye: '韓馥', julu: '韓馥', zhongshan: '韓馥' }],   /* 董卓任韓馥為冀州牧 */
+  [190, 1, { nanpi: '袁紹', chenliu: '曹操', puyang: '劉岱', shanyang: '劉岱', wan: '袁術', changsha: '孫堅', beiping: '公孫瓚', xiangyang: '劉表', jiangling: '劉表', jiangxia: '劉表', chengdu: '劉焉', jiangzhou: '劉焉', shangdang: '張楊', beihai: '孔融' }],
   [190, 2, { luoyang: '荒廢' }],
   [191, 1, { hanzhong: '張魯' }],
   [191, 7, { ye: '袁紹', julu: '袁紹', zhongshan: '袁紹' }],
@@ -153,7 +155,7 @@ XX.OWNERS = [
 XX.OWNER_COLOR = {
   '漢': '#9fb4c7', '黃巾': '#d8b64a', '韓遂': '#a07a52', '董卓': '#7a4a8c', '李傕': '#8c4a6a', '袁紹': '#4f7fbf', '袁術': '#6fa070',
   '曹操': '#3a5fb0', '魏': '#3a5fb0', '孫堅': '#c9503c', '孫策': '#c9503c', '孫權': '#c9503c', '吳': '#c9503c',
-  '劉備': '#3f9a5c', '漢（蜀）': '#3f9a5c', '公孫瓚': '#b0b0b0', '劉虞': '#c48fb0', '劉表': '#4ab0a8', '劉琦': '#4ab0a8', '劉焉': '#b08b4a', '劉璋': '#b08b4a',
+  '劉備': '#3f9a5c', '漢（蜀）': '#3f9a5c', '公孫瓚': '#b0b0b0', '劉虞': '#c48fb0', '韓馥': '#e07a3a', '陶謙': '#d0a060', '劉岱': '#7aa0a0', '劉表': '#4ab0a8', '劉琦': '#4ab0a8', '劉焉': '#b08b4a', '劉璋': '#b08b4a',
   '張魯': '#9a6fb8', '張楊': '#7f8f5a', '孔融': '#a3a37a', '呂布': '#b03a3a', '張繡': '#8a7a6a', '馬騰': '#c07a3a', '士燮': '#6a8a9a', '荒廢': '#4a4f55'
 };
 

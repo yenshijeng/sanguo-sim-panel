@@ -122,6 +122,33 @@ CHARS = {
                    "wearing a slightly worn black imperial Han robe with a wide red V-shaped crossed collar over a white inner collar and a black tongtian crown, dust of a hard journey, quiet resilient dignified expression.",
     "liuxie": "A refined melancholy young emperor about twenty-five, pale fair gentle face, thin neat mustache and a small short beard, clear intelligent sorrowful eyes, "
               "wearing a black imperial Han robe embroidered with red and gold with a wide red V-shaped crossed collar over a white inner collar and a black tongtian crown, restrained quietly enduring expression.",
+    # ── 第五批：涼州、江東、河北、呂布麾下、益州；魯肅 184 年未成年 ──
+    "hansui": "A cunning veteran frontier rebel leader about fifty from Liang province, weathered lean face, sly narrow knowing eyes, long greying beard, "
+              "wearing a dark brown robe with a wide V-shaped crossed collar over a white inner collar under a thick grey fur cloak and a black felt cap, a faint calculating smile.",
+    "zhangxiu": "A young vigorous frontier general about twenty-eight from Liang province, lean hard handsome face, short black mustache, sharp wary eyes, "
+                "wearing dark lamellar armor over a dark green Han robe with a short fur collar and an iron helmet with a red tassel, a spear shaft beside him, guarded proud expression.",
+    "liuzhang": "A soft-spoken mild governor about thirty-five, plump pale gentle face, small neat mustache and short beard, kind hesitant timid eyes, "
+                "wearing a rich dark red and black official silk robe with a wide V-shaped crossed collar over a white inner collar and a tall black official cap, polite uncertain expression.",
+    "huanggai": "A stern veteran general about forty from the south, dark weathered face, thick black beard, strict severe eyes, "
+                "wearing black iron lamellar armor over a dark red Han robe and a black cloth headband, an iron whip resting on his shoulder, grim loyal unyielding expression.",
+    "lusu_child": "A sturdy generous-looking twelve-year-old boy of a wealthy gentry family, round open youthful face, smooth cheeks, bright frank eyes, hair in a small topknot with a brown cloth band, "
+                  "wearing a good brown silk Han robe with a wide V-shaped crossed collar over a white inner collar, warm candid smile, a wholesome children's portrait.",
+    "lusu_teen": "A tall broad-shouldered teenage youth of sixteen of a wealthy gentry family, open honest face, smooth cheeks, bright frank eyes, hair in a topknot with a brown silk ribbon, "
+                 "wearing a fine brown silk Han robe with a wide V-shaped crossed collar over a white inner collar and a light leather bracer on one forearm, warm generous candid expression.",
+    "lusu": "A big generous frank gentleman about thirty, broad open honest face, short neat black beard, bright sincere eyes, "
+            "wearing a fine dark brown silk Han robe with a wide V-shaped crossed collar over a white inner collar and a black scholar cap, warm steady thoughtful expression.",
+    "taishici": "A tall heroic warrior about twenty-five, handsome long face with a fine long black beard, sharp eagle-like eyes, long powerful arms, "
+                "wearing dark lamellar armor over a dark blue Han robe, a bow and quiver of arrows on his back, hair in a topknot with a black cloth band, bold righteous expression.",
+    "ganning": "A flamboyant swaggering river pirate chief about twenty-five, bold rakish handsome face, short black mustache, laughing fierce eyes, "
+               "wearing a bright colorful brocade Han robe with a wide V-shaped crossed collar over a white inner collar with a broad embroidered sash hung with small bronze bells, a long pheasant tail feather in his headband, reckless cocky grin.",
+    "yanliang": "A huge fierce general about thirty-five from Hebei, broad dark heavy face, thick black full beard, glaring eyes, "
+                "wearing heavy black iron lamellar armor over a dark red robe and an iron helmet with a black plume, savage imposing expression.",
+    "wenchou": "A ferocious ugly brute general about thirty-five from Hebei, rough lumpy face with a flat nose and a heavy jaw, bristling short brown-black beard, wild tiger-like eyes, messy hair under a bronze headband, "
+               "wearing dark bronze-scaled armor over an ochre robe with a tiger fur collar, snarling battle-hungry expression.",
+    "gaoshun": "A disciplined upright stern general about thirty, lean austere clean face, short neat black beard, steady serious eyes, "
+               "wearing plain well-kept dark iron lamellar armor over a plain grey Han robe with a wide V-shaped crossed collar over a white inner collar and a simple iron helmet, firm incorruptible silent expression.",
+    "huaxiong": "A towering powerful frontier general about thirty-five from Liang province, big bold face, thick black beard, fierce arrogant eyes, broad shoulders, "
+                "wearing heavy iron lamellar armor with a dark wolf fur collar over a black robe and an iron helmet with a red plume, overbearing challenging expression.",
 }
 
 # 面板採用的那一張（art/portraits/名字_01.png）的種子
@@ -136,6 +163,9 @@ PICKED = {
     "yangbiao": 776720900, "liubiao": 2027271480, "taoqian": 1635483029, "liuyu": 1585575238, "mateng": 220493034, "chengong": 451234001,
     "caiyong": 249122515, "lijue": 204081152, "chengpu": 212993813, "zhangliao_teen": 948871266, "zhangliao": 1311265758, "sunquan_child": 1017304721,
     "sunquan_teen": 1403, "sunquan": 700250067, "liuxie_child": 167062833, "liuxie_teen": 703269980, "liuxie": 1869230022,
+    "hansui": 248429874, "zhangxiu": 1203093538, "liuzhang": 350272319, "huanggai": 1109640451, "lusu_child": 698640217, "lusu_teen": 388290345,
+    "lusu": 320890495, "taishici": 495591449, "ganning": 1614636255, "yanliang": 744794038, "wenchou": 1372834007, "gaoshun": 1393894734,
+    "huaxiong": 1644071170,
 }
 
 

@@ -12,7 +12,10 @@ var L = {
   sunce_teen: [263, 36, 500], zhouyu_teen: [258, 31, 474], zhugeliang_teen: [282, 26, 451], diaochan_teen: [280, 38, 440],
   yangbiao: [260, 90, 480], liubiao: [285, 75, 470], taoqian: [265, 100, 480], liuyu: [285, 95, 470], mateng: [265, 80, 480], chengong: [285, 70, 470],
   caiyong: [240, 90, 470], lijue: [260, 75, 480], chengpu: [245, 65, 480], zhangliao_teen: [265, 60, 480], zhangliao: [280, 85, 470], sunquan_child: [265, 95, 470],
-  sunquan_teen: [265, 75, 470], sunquan: [265, 80, 480], liuxie_child: [265, 95, 470], liuxie_teen: [265, 85, 470], liuxie: [265, 85, 470]
+  sunquan_teen: [265, 75, 470], sunquan: [265, 80, 480], liuxie_child: [265, 95, 470], liuxie_teen: [265, 85, 470], liuxie: [265, 85, 470],
+  hansui: [270, 90, 460], zhangxiu: [310, 90, 400], liuzhang: [290, 140, 430], huanggai: [290, 90, 450], lusu_child: [280, 110, 450], lusu_teen: [290, 80, 440],
+  lusu: [280, 110, 450], taishici: [310, 70, 400], ganning: [290, 60, 440], yanliang: [280, 70, 440], wenchou: [280, 90, 440], gaoshun: [290, 80, 440],
+  huaxiong: [310, 70, 400]
 };
 (async function () {
   for (var k in L) {

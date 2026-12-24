@@ -172,6 +172,21 @@ CHARS = {
                      "fully clothed in a plain modest pale jade green silk Han robe with a high-closed V-shaped crossed collar over a white inner collar, long loose sleeves, bright gentle smile, a wholesome dignified portrait of a student.",
     "xiaoqiao": "A lively elegant noblewoman about twenty, beautiful bright heart-shaped face, sparkling clever eyes, black hair in an elegant bun with a small jade flower hairpin and a pale green ribbon, "
                 "fully clothed in layered pale jade green and white silk Han robes with a high-closed V-shaped crossed collar over a white inner collar, long wide sleeves, bright graceful smile, a wholesome dignified portrait.",
+    # ── 第七批：曹營；曹仁 184 年未成年 ──
+    "xiahouyuan": "A swift energetic cavalry general about thirty, lean wiry sharp face, short black mustache and short beard, quick alert eyes, "
+                  "wearing light dark iron lamellar armor over a black Han robe and a black cloth headband, a short cavalry bow on his back, eager restless bold expression.",
+    "caoren_teen": "A rowdy bold teenage youth of sixteen from a gentry family, lean tanned face, smooth cheeks, slender neck, bright daring eyes, hair in a high topknot with a black cloth strip, "
+                   "wearing a short dark grey hemp riding robe with a wide V-shaped crossed collar over a white inner collar with leather bracers, a hunting bow over his shoulder, reckless cocky closed-mouth grin.",
+    "caoren": "A steady iron-willed general about thirty, broad square face, full short black beard, calm resolute eyes, "
+              "wearing heavy black iron lamellar armor over a dark blue Han robe and an iron helmet, unshakable composed expression.",
+    "xunyou": "A quiet unassuming strategist about thirty-eight, plain mild face that seems slow and dull at first glance, neat short black beard, deep calm watchful eyes, "
+              "wearing a plain dark olive-grey Han robe with a wide V-shaped crossed collar over a white inner collar and a simple black scholar cap, modest reserved expression hiding sharp wisdom.",
+    "chengyu": "A very tall imposing strategist about forty-five, long stern face, a magnificent long flowing black beard, sharp fierce ruthless eyes, "
+               "wearing a dark charcoal Han robe with a wide V-shaped crossed collar over a white inner collar and a tall black jinxian scholar cap, hard cold decisive expression.",
+    "xuhuang": "A disciplined solid general about thirty, sturdy square face, short neat black beard, steady serious eyes, "
+               "wearing dark iron lamellar armor over a dark brown Han robe and an iron helmet, a great battle axe resting on his shoulder, calm stern dependable expression.",
+    "zhanghe": "A clever skillful general about thirty from Hebei, refined handsome face for a soldier, trimmed mustache and short beard, intelligent alert calculating eyes, "
+               "wearing well-made dark iron lamellar armor over a deep blue Han robe and an iron helmet with a blue tassel, composed shrewd confident expression.",
 }
 
 # 面板採用的那一張（art/portraits/名字_01.png）的種子
@@ -191,6 +206,7 @@ PICKED = {
     "huaxiong": 1644071170,
     "tianfeng": 561372042, "jushou": 1773671616, "chendeng_teen": 48970077, "chendeng": 855167589, "mizhu": 1230220872, "daqiao_child": 601,
     "daqiao_teen": 611, "daqiao": 623, "xiaoqiao_child": 632, "xiaoqiao_teen": 672, "xiaoqiao": 653,
+    "xiahouyuan": 654677603, "caoren_teen": 702, "caoren": 1517458090, "xunyou": 1881516884, "chengyu": 443182368, "xuhuang": 1273217886, "zhanghe": 740331418,
 }
 
 

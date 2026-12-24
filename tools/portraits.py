@@ -87,6 +87,41 @@ CHARS = {
                        "wearing a plain undyed pale grey hemp Han robe with a wide V-shaped crossed collar over a white inner collar, holding a single long white crane feather in his hand, quiet serene expression.",
     "zhugeliang": "A tall serene scholar-recluse about twenty-seven, fair jade-like oval face, thin neat mustache and a small short beard, deep calm far-seeing eyes, "
                   "wearing a blue-grey silk ribbon headscarf and a loose white and pale grey crane-cloak Han robe with a wide V-shaped crossed collar over a white inner collar, holding a white crane feather fan, tranquil wise expression.",
+    # ── 第四批：朝廷、州牧、謀士武將；孫權、劉協、張遼 184 年未成年 ──
+    "yangbiao": "A dignified upright high minister about fifty, long lean noble face, long neatly combed greying beard, steady principled eyes, faint lines of worry, "
+                "wearing a black silk court robe with wide sleeves and a wide dark red V-shaped crossed collar over a white inner collar, a purple seal ribbon and a tall black three-ridged jinxian court cap, grave unbending expression.",
+    "liubiao": "A tall imposing handsome scholar-governor about forty-eight, broad dignified face, long well kept black beard, gentle cultured eyes with a hint of hesitation, "
+               "wearing a fine dark teal silk Han robe with a wide black V-shaped crossed collar over a white inner collar and a tall black jinxian scholar cap, courteous refined composed expression.",
+    "taoqian": "A stubborn veteran governor about sixty, weathered square face, thick grey-white beard, heavy brows, tired but hard eyes, "
+               "wearing a dark brown official robe with a wide black V-shaped crossed collar over a white inner collar, a light leather shoulder guard and a black official cap, stern proud weary expression.",
+    "liuyu": "A kindly frugal imperial clansman about fifty-five, gentle benevolent long face, neat grey beard, warm calm eyes, "
+             "wearing a plain old faded dark blue cotton Han robe with a visible neat patch on the shoulder, a wide V-shaped crossed collar over a white inner collar, and a simple black official cap, humble serene compassionate expression.",
+    "mateng": "A very tall big-framed frontier warlord about thirty-five of mixed Han and Qiang descent, strong distinctive face with a high bold nose, deep-set eyes, thick black beard, "
+              "wearing lamellar armor over a dark red Han robe with a thick brown fur collar and a black cloth headband, honest kindly yet commanding expression.",
+    "chengong": "A sharp upright strategist about thirty-five, lean angular face, short neat black beard, intense keen eyes, firmly set mouth, "
+                "wearing a dark slate grey Han robe with a wide black V-shaped crossed collar over a white inner collar and a plain black scholar cap, proud resolute unbending expression.",
+    "caiyong": "A great elderly scholar and musician about fifty-five, gentle refined thin face, long thin grey beard, soft sorrowful wise eyes, "
+               "wearing a loose pale ochre silk scholar robe with a wide dark brown V-shaped crossed collar over a white inner collar and a soft black scholar cap, a guqin zither just visible at the bottom, melancholy cultured expression.",
+    "lijue": "A coarse brutal frontier general about thirty-five from Liang province, hard weather-beaten face, a scar across the eyebrow, rough short black beard, suspicious greedy eyes, "
+             "wearing battered iron lamellar armor with a shaggy grey wolf fur collar over a dark brown robe and a red cloth headband, menacing sneer.",
+    "chengpu": "A steady veteran general about forty from the south, broad dignified face, full neat black beard with a little grey, calm wise experienced eyes, "
+               "wearing dark iron lamellar armor over a deep red Han robe with a red scarf and an iron helmet held under the arm, composed reliable elder-brother expression.",
+    "zhangliao_teen": "A tall lean teenage youth of sixteen from the northern frontier, smooth cheeks, strong straight eyebrows, sharp brave eyes, lightly tanned skin, hair in a high topknot with a black cloth strip, "
+                      "wearing a dark grey hemp Han robe with a wide V-shaped crossed collar over a white inner collar and a short sheepskin vest, a spear shaft over his shoulder, bold serious expression.",
+    "zhangliao": "A brave formidable general about thirty, strong handsome angular face, short trimmed black mustache and short beard, fierce steady eyes, "
+                 "wearing dark iron lamellar armor over a deep blue Han robe with a black cloak and an iron helmet with a small black plume, fearless calm commanding expression.",
+    "sunquan_child": "A sturdy eight-year-old boy of a warrior family, round youthful face with a broad square little jaw and a wide mouth, smooth cheeks, unusually light grey-green bright eyes, hair in a small topknot with a dark red cloth band, "
+                     "wearing a dark red hemp Han robe with a wide V-shaped crossed collar over a white inner collar, calm watchful serious expression, a wholesome children's portrait.",
+    "sunquan_teen": "A sturdy teenage youth of fourteen, soft youthful face with a broad squarish chin and a wide firm mouth, smooth cheeks, slender neck and slim shoulders, unusually light grey-green steady eyes, hair in a topknot with a dark red ribbon, "
+                    "wearing a dark crimson silk Han robe with a wide black V-shaped crossed collar over a white inner collar, composed mature-beyond-his-years expression.",
+    "sunquan": "A young ruler about twenty-five, broad square jaw and a wide mouth, unusually light grey-green eyes, short reddish-brown beard and mustache, sturdy build, "
+               "wearing a dark crimson silk Han robe with a black and gold V-shaped crossed collar over a white inner collar and a golden hair crown, shrewd calm self-possessed expression.",
+    "liuxie_child": "A delicate nine-year-old boy prince, pale fair gentle face, smooth cheeks, large clear sad intelligent eyes, hair neatly in a small topknot with a small gold hair crown, "
+                    "wearing a fine black silk Han robe with a wide red V-shaped crossed collar over a white inner collar, quiet solemn dignified expression, a wholesome children's portrait.",
+    "liuxie_teen": "A slender teenage boy emperor of fifteen, pale fair refined face, smooth cheeks, clear intelligent eyes shadowed with weariness, "
+                   "wearing a slightly worn black imperial Han robe with a wide red V-shaped crossed collar over a white inner collar and a black tongtian crown, dust of a hard journey, quiet resilient dignified expression.",
+    "liuxie": "A refined melancholy young emperor about twenty-five, pale fair gentle face, thin neat mustache and a small short beard, clear intelligent sorrowful eyes, "
+              "wearing a black imperial Han robe embroidered with red and gold with a wide red V-shaped crossed collar over a white inner collar and a black tongtian crown, restrained quietly enduring expression.",
 }
 
 # 面板採用的那一張（art/portraits/名字_01.png）的種子
@@ -98,6 +133,9 @@ PICKED = {
     "guojia": 878460245, "guojia_child": 359637045, "sunce": 1434115042, "sunce_child": 816623829, "zhaoyun": 1452044142,
     "zhaoyun_child": 81488954, "zhouyu": 938468082, "zhouyu_child": 1869511932, "zhugeliang": 1561059950, "zhugeliang_child": 1229599552,
     "sunce_teen": 112, "zhouyu_teen": 201, "zhugeliang_teen": 303, "diaochan_teen": 411,
+    "yangbiao": 776720900, "liubiao": 2027271480, "taoqian": 1635483029, "liuyu": 1585575238, "mateng": 220493034, "chengong": 451234001,
+    "caiyong": 249122515, "lijue": 204081152, "chengpu": 212993813, "zhangliao_teen": 948871266, "zhangliao": 1311265758, "sunquan_child": 1017304721,
+    "sunquan_teen": 1403, "sunquan": 700250067, "liuxie_child": 167062833, "liuxie_teen": 703269980, "liuxie": 1869230022,
 }
 
 

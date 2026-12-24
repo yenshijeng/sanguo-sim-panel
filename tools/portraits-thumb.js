@@ -9,7 +9,10 @@ var L = {
   guojia: [295, 31, 462], sunce: [269, 26, 513], sunce_child: [256, 64, 513], zhaoyun: [269, 38, 513], zhouyu: [256, 26, 500],
   zhouyu_child: [244, 56, 500], zhugeliang: [282, 56, 500], zhugeliang_child: [282, 90, 474],
   guojia_child: [276, 64, 487], zhaoyun_child: [277, 36, 474],
-  sunce_teen: [263, 36, 500], zhouyu_teen: [258, 31, 474], zhugeliang_teen: [282, 26, 451], diaochan_teen: [280, 38, 440]
+  sunce_teen: [263, 36, 500], zhouyu_teen: [258, 31, 474], zhugeliang_teen: [282, 26, 451], diaochan_teen: [280, 38, 440],
+  yangbiao: [260, 90, 480], liubiao: [285, 75, 470], taoqian: [265, 100, 480], liuyu: [285, 95, 470], mateng: [265, 80, 480], chengong: [285, 70, 470],
+  caiyong: [240, 90, 470], lijue: [260, 75, 480], chengpu: [245, 65, 480], zhangliao_teen: [265, 60, 480], zhangliao: [280, 85, 470], sunquan_child: [265, 95, 470],
+  sunquan_teen: [265, 75, 470], sunquan: [265, 80, 480], liuxie_child: [265, 95, 470], liuxie_teen: [265, 85, 470], liuxie: [265, 85, 470]
 };
 (async function () {
   for (var k in L) {

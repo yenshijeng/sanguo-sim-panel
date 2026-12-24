@@ -42,6 +42,10 @@ t('固定頭像：名單上的人有圖檔、貂蟬依年齡換圖、玩家同�
     s.time.year = x[0]; assert.strictEqual(XX.npcImg('諸葛亮', s), 'img/npc/zhugeliang' + x[1] + '.webp?v=1');
   });
   s.time.year = 188; assert.ok(/sunce_teen_f/.test(XX.npcImg('孫伯符', s, 1)));
+  [[194, 'sunquan_child'], [195, 'sunquan_teen'], [199, 'sunquan_teen'], [200, 'sunquan'], [193, 'liuxie_child'], [194, 'liuxie_teen'], [199, 'liuxie'], [184, 'zhangliao_teen'], [187, 'zhangliao']].forEach(function (x) {   /* 孫權 182、劉協 181、張遼 169 年生 */
+    s.time.year = x[0]; assert.strictEqual(XX.npcImg(x[1].indexOf('sunquan') ? x[1].indexOf('liuxie') ? '張遼' : '劉協' : '孫權', s), 'img/npc/' + x[1] + '.webp?v=1');
+  });
+  s.time.year = 192; assert.ok(/liuxie_child_f/.test(XX.npcImg('漢獻帝', s, 1)));
   s.time.year = 190;
   s.npcs['貂蟬'] = { age: 16, ageAt: 190 }; assert.ok(/teen/.test(XX.npcImg('貂蟬', s)));
   assert.strictEqual(XX.npcImg('嚴敬', s), ''); assert.strictEqual(XX.npcImg('constructor', s), '');

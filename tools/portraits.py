@@ -149,6 +149,29 @@ CHARS = {
                "wearing plain well-kept dark iron lamellar armor over a plain grey Han robe with a wide V-shaped crossed collar over a white inner collar and a simple iron helmet, firm incorruptible silent expression.",
     "huaxiong": "A towering powerful frontier general about thirty-five from Liang province, big bold face, thick black beard, fierce arrogant eyes, broad shoulders, "
                 "wearing heavy iron lamellar armor with a dark wolf fur collar over a black robe and an iron helmet with a red plume, overbearing challenging expression.",
+    # ── 第六批：袁紹謀士、徐州名士、二喬；陳登、二喬 184 年未成年（二喬生年不詳，取推估） ──
+    "tianfeng": "A blunt outspoken upright strategist about forty-five, gaunt stern long face, long black beard streaked with grey, fiery honest eyes under knitted brows, "
+                "wearing a dark grey official Han robe with a wide V-shaped crossed collar over a white inner collar and a tall black jinxian scholar cap, frowning uncompromising expression.",
+    "jushou": "A calm far-sighted strategist about forty, composed square face, neat black beard, deep steady thoughtful eyes, "
+              "wearing a dark navy blue official Han robe with a wide V-shaped crossed collar over a white inner collar and a tall black jinxian scholar cap, serious quietly loyal expression.",
+    "chendeng_teen": "A confident teenage youth of sixteen from a gentry family of Xu province, lean clever face, smooth cheeks, slender neck, sharp lively ambitious eyes, hair in a topknot with a dark green silk ribbon, "
+                     "wearing a dark green silk Han robe with a wide V-shaped crossed collar over a white inner collar, bold self-assured little smile.",
+    "chendeng": "A bold ambitious official about thirty, lean clever face with a slightly pale complexion, thin mustache and a short beard, sharp lively shrewd eyes, "
+                "wearing a dark green official Han robe with a wide V-shaped crossed collar over a white inner collar and a black official cap, confident daring half smile.",
+    "mizhu": "A wealthy refined merchant-gentleman about thirty-five, round gentle well-fed face, neat short black beard, kind courteous eyes, "
+             "wearing a fine tasteful dark gold-brown silk Han robe with a wide V-shaped crossed collar over a white inner collar and a black scholar cap, a jade pendant at the belt, gentle polite generous expression.",
+    "daqiao_child": "A gentle nine-year-old girl from a gentry family, round soft childlike face, calm sweet eyes, hair in two small childish buns tied with pale pink ribbons, "
+                    "fully clothed in a modest pale pink cotton Han robe with a high-closed V-shaped crossed collar over a white inner collar, long sleeves, holding a small white flower, shy gentle smile, a wholesome children's portrait.",
+    "daqiao_teen": "A graceful sixteen-year-old student from a gentry family, soft oval face, natural bare face, calm gentle eyes, black hair gathered into one simple low bun with a pale pink ribbon and a plain wooden hairpin, "
+                   "fully clothed in a plain modest pale peach silk Han robe with a high-closed V-shaped crossed collar over a white inner collar, long loose sleeves, quiet serene expression, a wholesome dignified portrait of a student.",
+    "daqiao": "A graceful gentle noblewoman about twenty-two, beautiful serene oval face, calm tender eyes, black hair in an elegant high bun with a white jade hairpin, "
+              "fully clothed in layered pale peach and rose silk Han robes with a high-closed V-shaped crossed collar over a white inner collar, long wide sleeves, calm gentle dignified expression, a wholesome dignified portrait.",
+    "xiaoqiao_child": "A lively seven-year-old girl from a gentry family, round bright childlike face, sparkling curious eyes, hair in two small childish buns tied with pale green ribbons, "
+                      "fully clothed in a modest pale jade green cotton Han robe with a high-closed V-shaped crossed collar over a white inner collar, long sleeves, cheerful playful smile, a wholesome children's portrait.",
+    "xiaoqiao_teen": "A bright graceful sixteen-year-old student from a gentry family, tall for her age, slender neck, longish oval face with a small pointed chin, natural bare face, sparkling clever eyes, black hair gathered into one simple bun with a pale green ribbon and a plain wooden hairpin, "
+                     "fully clothed in a plain modest pale jade green silk Han robe with a high-closed V-shaped crossed collar over a white inner collar, long loose sleeves, bright gentle smile, a wholesome dignified portrait of a student.",
+    "xiaoqiao": "A lively elegant noblewoman about twenty, beautiful bright heart-shaped face, sparkling clever eyes, black hair in an elegant bun with a small jade flower hairpin and a pale green ribbon, "
+                "fully clothed in layered pale jade green and white silk Han robes with a high-closed V-shaped crossed collar over a white inner collar, long wide sleeves, bright graceful smile, a wholesome dignified portrait.",
 }
 
 # 面板採用的那一張（art/portraits/名字_01.png）的種子
@@ -166,6 +189,8 @@ PICKED = {
     "hansui": 248429874, "zhangxiu": 1203093538, "liuzhang": 350272319, "huanggai": 1109640451, "lusu_child": 698640217, "lusu_teen": 388290345,
     "lusu": 320890495, "taishici": 495591449, "ganning": 1614636255, "yanliang": 744794038, "wenchou": 1372834007, "gaoshun": 1393894734,
     "huaxiong": 1644071170,
+    "tianfeng": 561372042, "jushou": 1773671616, "chendeng_teen": 48970077, "chendeng": 855167589, "mizhu": 1230220872, "daqiao_child": 601,
+    "daqiao_teen": 611, "daqiao": 623, "xiaoqiao_child": 632, "xiaoqiao_teen": 672, "xiaoqiao": 653,
 }
 
 

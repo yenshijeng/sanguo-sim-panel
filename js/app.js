@@ -1354,6 +1354,8 @@
     var sp = {}; XX.STATS.forEach(function (k) { sp[k] = 0; });
     return { bg: '', title: '', fac: '', rank: 0, mentor: -1, costs: {}, enemy: '', debt: '', ev: 0, evText: '', sp: sp, pickTrait: false, trait: '', mpt: 0 };
   }
+  /* 進階創角的「隨機」一定給特技（送出前看不到結果，不能抽到「無」）：有選出身就從出身的特技抽，沒選就從全部特技抽 */
+  function advRandTrait() { var b = aBg(), l = b && b.traits && b.traits.length ? b.traits : XX.TRAITS.map(function (t) { return t.name; }).filter(function (n) { return n !== '無'; }); return l[Math.floor(Math.random() * l.length)]; }
   function aBg() { return XX.ORIGINS.filter(function (x) { return x.id === cc.a.bg; })[0] || null; }
   function aFac() { return XX.ADV.F[cc.a.fac]; }
   function aRanks() { var f = aFac(); return f ? f.ranks : []; }
@@ -1510,7 +1512,7 @@
     };
   }
   function finishAdv() {
-    var a = cc.a, A = advBuild(), ST2 = aStats(), tr = a.pickTrait ? a.trait : rollTrait(aBg() || XX.ORIGINS[0]);
+    var a = cc.a, A = advBuild(), ST2 = aStats(), tr = a.pickTrait ? a.trait : advRandTrait();
     S = E.create({ name: cc.name, gender: cc.gender, stats: ST2.stats, pot: ST2.pot, trait: tr, look: cc.look, outfit: cc.outfit, rels: cc.rels, bg: bgOut(), adv: A }, conv); S.uSeen = 0; RW.clear(); setAct(null);
     S.runSig = curRun;
     delete $('modal').dataset.lock; closeModal();

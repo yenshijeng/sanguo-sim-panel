@@ -43,8 +43,8 @@ t('固定頭像：名單上的人有圖檔、貂蟬依年齡換圖、玩家同�
   });
   s.time.year = 188; assert.ok(/sunce_teen_f/.test(XX.npcImg('孫伯符', s, 1)));
   [[194, 'sunquan_child'], [195, 'sunquan_teen'], [199, 'sunquan_teen'], [200, 'sunquan'], [193, 'liuxie_child'], [194, 'liuxie_teen'], [199, 'liuxie'], [184, 'zhangliao_teen'], [187, 'zhangliao'], [184, 'lusu_child'], [185, 'lusu_teen'], [189, 'lusu_teen'], [190, 'lusu'], [187, 'chendeng_teen'], [188, 'chendeng'],
-   [192, 'daqiao_child'], [193, 'daqiao_teen'], [198, 'daqiao'], [194, 'xiaoqiao_child'], [199, 'xiaoqiao_teen'], [200, 'xiaoqiao'], [185, 'caoren_teen'], [186, 'caoren']].forEach(function (x) {   /* 孫權 182、劉協 181、張遼 169、魯肅 172、陳登 170、大喬 180、小喬 182、曹仁 168 年生 */
-    s.time.year = x[0]; assert.strictEqual(XX.npcImg({ sunquan: '孫權', liuxie: '劉協', zhangliao: '張遼', lusu: '魯肅', chendeng: '陳登', daqiao: '大喬', xiaoqiao: '小喬', caoren: '曹仁' }[x[1].split('_')[0]], s), 'img/npc/' + x[1] + '.webp?v=1');
+   [192, 'daqiao_child'], [193, 'daqiao_teen'], [198, 'daqiao'], [194, 'xiaoqiao_child'], [199, 'xiaoqiao_teen'], [200, 'xiaoqiao'], [185, 'caoren_teen'], [186, 'caoren'], [191, 'pangtong_child'], [192, 'pangtong_teen'], [196, 'pangtong_teen'], [197, 'pangtong']].forEach(function (x) {   /* 孫權 182、劉協 181、張遼 169、魯肅 172、陳登 170、大喬 180、小喬 182、曹仁 168、龐統 179 年生 */
+    s.time.year = x[0]; assert.strictEqual(XX.npcImg({ sunquan: '孫權', liuxie: '劉協', zhangliao: '張遼', lusu: '魯肅', chendeng: '陳登', daqiao: '大喬', xiaoqiao: '小喬', caoren: '曹仁', pangtong: '龐統' }[x[1].split('_')[0]], s), 'img/npc/' + x[1] + '.webp?v=1');
   });
   s.time.year = 192; assert.ok(/liuxie_child_f/.test(XX.npcImg('漢獻帝', s, 1)));
   s.time.year = 190;

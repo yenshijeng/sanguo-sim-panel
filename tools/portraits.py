@@ -187,6 +187,23 @@ CHARS = {
                "wearing dark iron lamellar armor over a dark brown Han robe and an iron helmet, a great battle axe resting on his shoulder, calm stern dependable expression.",
     "zhanghe": "A clever skillful general about thirty from Hebei, refined handsome face for a soldier, trimmed mustache and short beard, intelligent alert calculating eyes, "
                "wearing well-made dark iron lamellar armor over a deep blue Han robe and an iron helmet with a blue tassel, composed shrewd confident expression.",
+    # ── 第八批：荊州與其他；龐統 184 年未成年 ──
+    "pangtong_child": "A plain sturdy five-year-old boy from a scholar family, round dark-skinned childlike face, thick eyebrows, smooth cheeks, curious solemn eyes, hair in two small childish tufts tied with brown cloth, "
+                      "fully clothed in a modest plain brown cotton Han robe with a high-closed V-shaped crossed collar over a white inner collar, long sleeves, serious little expression, a wholesome children's portrait.",
+    "pangtong_teen": "A plain homely teenage youth of fifteen from a scholar family, dark-skinned slightly rough face, thick bushy eyebrows, broad nose, smooth cheeks, slender neck, sharp clever eyes, hair in a simple topknot with a brown cloth strip, "
+                     "wearing a plain somewhat untidy brown hemp Han robe with a wide V-shaped crossed collar over a white inner collar, unpretentious witty half smile.",
+    "pangtong": "A homely unpolished strategist about twenty-eight, dark-skinned plain face, thick bushy eyebrows, upturned broad nose, short scruffy black beard, brilliant sharp eyes, "
+                "wearing a loose slightly rumpled dark brown Han robe with a wide V-shaped crossed collar over a white inner collar and a simple black scholar cap, a feather fan tucked at the belt, carefree confident wry smile.",
+    "xushu": "A former wandering swordsman turned scholar about thirty, lean upright face, neat short black beard, earnest loyal warm eyes, "
+             "wearing a plain dark blue-grey Han robe with a wide V-shaped crossed collar over a white inner collar and a black scholar cap, a plain sword at his belt, sincere modest steady expression.",
+    "huangzhong": "A veteran general about fifty-five, weathered strong face, long greying white beard, fierce bright undimmed eyes, "
+                  "wearing dark iron lamellar armor over a dark red Han robe and an iron helmet, a great longbow on his back, proud vigorous unyielding expression.",
+    "weiyan": "A fierce proud general about thirty, dark reddish face, bold heavy brows, thick short black beard, arrogant intense eyes, "
+              "wearing heavy dark iron lamellar armor over a crimson Han robe and an iron helmet, a long-handled broad blade on his shoulder, haughty aggressive confident expression.",
+    "zhanglu": "A Daoist religious lord about forty, calm long face, neat long black beard, serene mysterious eyes, "
+               "wearing flowing black and deep yellow Daoist robes with a wide V-shaped crossed collar over a white inner collar and a black Daoist crown, holding a whisk, composed solemn benevolent expression.",
+    "kongrong": "A proud brilliant Confucian scholar-official about forty, refined thin face, neat long black beard, bright witty disdainful eyes, "
+                "wearing an elegant deep crimson official Han robe with a wide V-shaped crossed collar over a white inner collar and a tall black jinxian scholar cap, haughty eloquent cultured expression.",
 }
 
 # 面板採用的那一張（art/portraits/名字_01.png）的種子
@@ -207,6 +224,8 @@ PICKED = {
     "tianfeng": 561372042, "jushou": 1773671616, "chendeng_teen": 48970077, "chendeng": 855167589, "mizhu": 1230220872, "daqiao_child": 601,
     "daqiao_teen": 611, "daqiao": 623, "xiaoqiao_child": 632, "xiaoqiao_teen": 672, "xiaoqiao": 653,
     "xiahouyuan": 654677603, "caoren_teen": 702, "caoren": 1517458090, "xunyou": 1881516884, "chengyu": 443182368, "xuhuang": 1273217886, "zhanghe": 740331418,
+    "pangtong_child": 1946207405, "pangtong_teen": 670219263, "pangtong": 195466388, "xushu": 1112541289, "huangzhong": 135082822, "weiyan": 221950492,
+    "zhanglu": 2028102829, "kongrong": 1073328042,
 }
 
 

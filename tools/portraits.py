@@ -289,6 +289,7 @@ PICKED = {
     "sunqian": 863182836, "jianyong": 1215996510, "mifang": 1003, "ganfuren": 1406585705, "mifuren": 2063058690,
     "handang": 789583751, "zumao": 10635418, "zhuzhi": 1045424541, "zhangzhao": 3999523, "zhanghong": 1146041933, "wufuren": 788221409,
     "caohong": 470368838, "yujin": 216621684, "yuejin": 1318444712, "lidian": 782334151,
+    "shenpei": 1096639966, "fengji": 342421830, "guotu": 1059260948, "xuyou": 833335090, "chunyuqiong": 1236425034, "quyi": 2042215549,
 }
 
 

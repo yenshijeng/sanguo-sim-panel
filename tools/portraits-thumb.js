@@ -21,7 +21,8 @@ var L = {
   xiahouyuan: [310, 125, 450], caoren_teen: [300, 40, 420], caoren: [290, 115, 450], xunyou: [280, 135, 450], chengyu: [290, 125, 450], xuhuang: [295, 120, 450], zhanghe: [290, 130, 450],
   pangtong_child: [290, 160, 430], pangtong_teen: [285, 110, 440], pangtong: [285, 90, 450], xushu: [280, 90, 450], huangzhong: [280, 50, 460], weiyan: [300, 60, 440],
   zhanglu: [275, 110, 470], kongrong: [275, 120, 470],
-  dingyuan: [290, 75, 450], liru: [270, 140, 450], guosi: [250, 100, 450], zhangmiao: [290, 120, 450], baoxin: [265, 80, 450], hanfu: [295, 85, 440]
+  dingyuan: [290, 75, 450], liru: [270, 140, 450], guosi: [250, 100, 450], zhangmiao: [290, 120, 450], baoxin: [265, 80, 450], hanfu: [295, 85, 440],
+  sunqian: [280, 130, 460], jianyong: [290, 60, 450], mifang: [290, 60, 450], ganfuren: [270, 50, 440], mifuren: [270, 60, 440]
 };
 (async function () {
   for (var k in L) {

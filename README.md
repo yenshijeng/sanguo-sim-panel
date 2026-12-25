@@ -29,4 +29,4 @@ LunaTalk「三國立志傳：亂世不保底」三欄全接管面板（第一階
 - `node test/engine.test.js`：引擎測試（不需瀏覽器）。
 - `test/host.html`：假 LunaTalk 聊天頁。開本機伺服器（`python -m http.server 8765`），瀏覽 `http://localhost:8765/test/host.html?roleId=test-role`，載入器照正式原始碼、面板網址換成本機。
 
-第一階段沒有勢力經營與攻城地圖。八十一位演義名人有固定頭像（184 年未成年的十五人另有少年圖，滿十八歲換成年圖；貂蟬、孫策、周瑜、諸葛亮、孫權、劉協、魯肅、大喬、小喬、龐統十三到十七歲再換一張，張遼、陳登、曹仁 184 年已十幾歲，只有十幾歲的圖；名單在 `js/data/npcs.js`，圖在 `img/npc`，畫圖與縮圖用 `tools/portraits.py`、`tools/portraits-thumb.js`）；其餘人物與兵器坐騎圖由免費生圖服務即時產生，失敗時顯示文字。
+第一階段沒有勢力經營與攻城地圖。八十六位演義名人有固定頭像（184 年未成年的十五人另有少年圖，滿十八歲換成年圖；貂蟬、孫策、周瑜、諸葛亮、孫權、劉協、魯肅、大喬、小喬、龐統十三到十七歲再換一張，張遼、陳登、曹仁 184 年已十幾歲，只有十幾歲的圖；名單在 `js/data/npcs.js`，圖在 `img/npc`，畫圖與縮圖用 `tools/portraits.py`、`tools/portraits-thumb.js`）；其餘人物與兵器坐騎圖由免費生圖服務即時產生，失敗時顯示文字。

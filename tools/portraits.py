@@ -217,6 +217,52 @@ CHARS = {
               "wearing dark iron lamellar armor over a deep slate blue Han robe and an iron helmet, upright brave steadfast expression.",
     "hanfu": "A timid indecisive provincial governor about fifty, soft plump pale face, sparse grey-streaked beard, anxious hesitant wavering eyes, "
              "wearing a rich dark plum-red official Han robe with a clearly visible wide V-shaped crossed wrap collar (left lapel over right) over a white inner collar and a tall black jinxian official cap, nervous uncertain expression.",
+    # ── 第十批：劉備班底 ──
+    "sunqian": "A gentle courteous diplomat about thirty-five, mild kind oval face, neat short black beard, warm patient eyes, "
+               "wearing a plain olive-green Han robe with a wide V-shaped crossed collar over a white inner collar and a black scholar cap, polite amiable calm expression.",
+    "jianyong": "A carefree witty easygoing scholar about thirty-five, relaxed round face, casual short black beard, amused twinkling eyes, "
+                "wearing a loose slightly rumpled light grey-blue Han robe with a wide V-shaped crossed collar over a white inner collar and a soft black cloth headwrap, a small wine cup in hand, lazy mischievous grin.",
+    "mifang": "A soft pampered officer from a rich merchant family about thirty, plump fleshy face, thin mustache and small beard, shifty uneasy eyes, "
+              "wearing iron lamellar shoulder guards and chest armor over a rich dark mustard-gold silk Han robe with a clearly visible wide V-shaped crossed wrap collar (left lapel over right) over a white inner collar and a black cap, smug yet insecure expression.",
+    "ganfuren": "A gentle beauty of humble origin about twenty, delicate oval face with flawless fair jade-like skin, calm kind eyes, black hair in a simple low bun with one plain silver hairpin, "
+                "fully clothed in a simple modest pale grey-blue cotton Han robe with a high-closed V-shaped crossed collar over a white inner collar, long wide sleeves, quiet gentle modest expression, a wholesome dignified portrait.",
+    "mifuren": "A refined noble lady from a wealthy family about twenty-two, graceful soft oval face, gentle resolute eyes, black hair in an elegant bun with gold hairpins, "
+               "fully clothed in layered ivory and soft golden silk Han robes with a high-closed V-shaped crossed collar over a white inner collar, long wide sleeves, serene dignified kind expression, a wholesome dignified portrait.",
+    # ── 第十一批：孫家舊部 ──
+    "handang": "A tough veteran cavalry archer about thirty-five from Liaoxi in the far north, lean hard weathered face, short black beard, keen steady eyes, "
+               "wearing dark iron lamellar armor over a dark grey-green robe and a fur-trimmed iron helmet, a horn bow on his back, quiet tough reliable expression.",
+    "zumao": "A loyal brave general about thirty-five, honest square face, short black beard, devoted steady eyes, "
+             "wearing dark iron lamellar armor over a dark red robe and a bright red cloth headscarf, a sword at his belt, faithful fearless expression.",
+    "zhuzhi": "A steady capable officer-administrator about thirty-five, calm square face, neat black beard, prudent wise eyes, "
+              "wearing light iron armor over a dark navy Han robe with a wide V-shaped crossed collar over a white inner collar and a black official cap, composed reliable expression.",
+    "zhangzhao": "A stern upright senior scholar-minister about forty-five, long strict face, a long neat black beard streaked with grey, severe unflinching eyes, "
+                 "wearing a dark brown official Han robe with a wide V-shaped crossed collar over a white inner collar and a tall black jinxian cap, holding a bamboo scroll, stern frowning admonishing expression.",
+    "zhanghong": "An elegant gentle literary scholar about thirty-five, refined calm face, neat short black beard, thoughtful kind eyes, "
+                 "wearing a pale grey-green Han robe with a wide V-shaped crossed collar over a white inner collar and a black scholar cap, a writing brush in hand, gentle cultured expression.",
+    "wufuren": "A wise dignified noblewoman about thirty-five, the mother of a noble house, calm handsome mature face, intelligent steady eyes, black hair in a dignified high bun with jade hairpins, "
+               "fully clothed in layered deep indigo and silver-grey silk Han robes with a high-closed V-shaped crossed collar over a white inner collar, long wide sleeves, composed wise commanding gentle expression, a wholesome dignified portrait.",
+    # ── 第十二批：曹營將領 ──
+    "caohong": "A brash wealthy cavalry general about thirty, broad ruddy face, thick short black beard, bold greedy eyes, "
+               "wearing ornate dark iron lamellar armor with gilded edges over a dark red robe and an iron helmet, a gold ring on his finger, brash boastful grin.",
+    "yujin": "A strict severe disciplinarian general about thirty-five, hard stern square face, short neat black beard, cold strict eyes, "
+             "wearing very tidy black iron lamellar armor over a dark grey robe and an iron helmet, rigid unsmiling stern expression.",
+    "yuejin": "A short small but fierce brave general about thirty, compact wiry build, sharp tough face, short black beard, fiery eyes, "
+              "wearing dark iron lamellar armor over a dark ochre-brown robe and an iron helmet, a short spear in hand, fearless eager expression.",
+    "lidian": "A young studious scholar-general about twenty-five, refined calm modest face, thin short black mustache, gentle intelligent eyes, "
+              "wearing neat light iron armor over a dark teal Han robe and a black scholar cap, a book scroll tucked at his belt, humble courteous composed expression.",
+    # ── 第十三批：袁紹陣營 ──
+    "shenpei": "An unbending loyal stern minister about forty-five from Hebei, hard rigid long face, neat long black beard, fierce stubborn upright eyes, "
+               "wearing a dark charcoal-blue official Han robe with a wide V-shaped crossed collar over a white inner collar and a tall black jinxian cap, proud stern unyielding expression.",
+    "fengji": "A scheming ambitious advisor about forty, thin sharp face, thin mustache and narrow goatee, crafty jealous eyes, "
+              "wearing a dark slate-purple Han robe with a wide V-shaped crossed collar over a white inner collar and a black scholar cap, sly calculating expression.",
+    "guotu": "A smooth flattering self-serving advisor about forty, well-fed pale face, neat short black beard, smug evasive eyes, "
+             "wearing a rich dark green silk official Han robe with a wide V-shaped crossed collar over a white inner collar and a black official cap, ingratiating smug smile.",
+    "xuyou": "A greedy arrogant clever schemer about forty, gaunt sharp face, wispy mustache and thin pointed beard, shrewd boastful eyes, "
+             "wearing a flashy dark gold-brown silk Han robe with a wide V-shaped crossed collar over a white inner collar and a black scholar cap, conceited sneering smirk.",
+    "chunyuqiong": "A proud veteran general about fifty, heavy ruddy face with a reddish nose from drinking, thick grey-streaked beard, haughty bleary eyes, "
+                   "wearing heavy dark iron lamellar armor over a dark crimson robe and an iron helmet with a red plume, arrogant complacent expression.",
+    "quyi": "A fierce hardened frontier commander about thirty-five from Liang province, harsh lean face, thick short black beard, bold cocky eyes, "
+            "wearing battered dark iron lamellar armor over a dark brown robe and an iron helmet, a heavy crossbow in hand, arrogant fearless expression.",
 }
 
 # 面板採用的那一張（art/portraits/名字_01.png）的種子
@@ -240,6 +286,7 @@ PICKED = {
     "pangtong_child": 1946207405, "pangtong_teen": 670219263, "pangtong": 195466388, "xushu": 1112541289, "huangzhong": 135082822, "weiyan": 221950492,
     "zhanglu": 2028102829, "kongrong": 1073328042,
     "dingyuan": 768361176, "liru": 137225327, "guosi": 1158811766, "zhangmiao": 1782655956, "baoxin": 446857246, "hanfu": 902,
+    "sunqian": 863182836, "jianyong": 1215996510, "mifang": 1003, "ganfuren": 1406585705, "mifuren": 2063058690,
 }
 
 

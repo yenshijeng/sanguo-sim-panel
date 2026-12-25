@@ -287,6 +287,7 @@ PICKED = {
     "zhanglu": 2028102829, "kongrong": 1073328042,
     "dingyuan": 768361176, "liru": 137225327, "guosi": 1158811766, "zhangmiao": 1782655956, "baoxin": 446857246, "hanfu": 902,
     "sunqian": 863182836, "jianyong": 1215996510, "mifang": 1003, "ganfuren": 1406585705, "mifuren": 2063058690,
+    "handang": 789583751, "zumao": 10635418, "zhuzhi": 1045424541, "zhangzhao": 3999523, "zhanghong": 1146041933, "wufuren": 788221409,
 }
 
 

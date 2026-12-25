@@ -204,6 +204,19 @@ CHARS = {
                "wearing flowing black and deep yellow Daoist robes with a wide V-shaped crossed collar over a white inner collar and a black Daoist crown, holding a whisk, composed solemn benevolent expression.",
     "kongrong": "A proud brilliant Confucian scholar-official about forty, refined thin face, neat long black beard, bright witty disdainful eyes, "
                 "wearing an elegant deep crimson official Han robe with a wide V-shaped crossed collar over a white inner collar and a tall black jinxian scholar cap, haughty eloquent cultured expression.",
+    # ── 第九批：討董前後 ──
+    "dingyuan": "A rough brave frontier governor about fifty from Bing province, weathered stern square face, grey-streaked short beard, hard straightforward eyes, "
+                "wearing dark iron lamellar armor over a dark green official Han robe with a wide V-shaped crossed collar and a black official cap, a sword at his belt, blunt stern commanding expression.",
+    "liru": "A cunning cold strategist about thirty-five, thin pale narrow face, thin mustache and a small pointed goatee, sly calculating narrowed eyes, "
+            "wearing a dark purple Han robe with a wide V-shaped crossed collar over a white inner collar and a black scholar cap, faint sinister knowing smile.",
+    "guosi": "A crude violent frontier general about thirty-five from Liang province, broad coarse face, bushy unkempt black beard and thick sideburns, wild brutish bulging eyes, "
+             "wearing rough dark iron lamellar armor over a dull ochre robe with a brown leather cap and a horse whip in his belt, loud reckless savage grin.",
+    "zhangmiao": "A generous chivalrous nobleman-governor about forty, handsome open frank face, neat black beard, warm bold sincere eyes, "
+                 "wearing a fine deep teal official Han robe with a wide V-shaped crossed collar over a white inner collar and a black official cap, a jade pendant at the belt, magnanimous confident expression.",
+    "baoxin": "A righteous resolute commander about thirty-five, lean upright honest face, short neat black beard, clear determined eyes, "
+              "wearing dark iron lamellar armor over a deep slate blue Han robe and an iron helmet, upright brave steadfast expression.",
+    "hanfu": "A timid indecisive provincial governor about fifty, soft plump pale face, sparse grey-streaked beard, anxious hesitant wavering eyes, "
+             "wearing a rich dark plum-red official Han robe with a clearly visible wide V-shaped crossed wrap collar (left lapel over right) over a white inner collar and a tall black jinxian official cap, nervous uncertain expression.",
 }
 
 # 面板採用的那一張（art/portraits/名字_01.png）的種子
@@ -226,6 +239,7 @@ PICKED = {
     "xiahouyuan": 654677603, "caoren_teen": 702, "caoren": 1517458090, "xunyou": 1881516884, "chengyu": 443182368, "xuhuang": 1273217886, "zhanghe": 740331418,
     "pangtong_child": 1946207405, "pangtong_teen": 670219263, "pangtong": 195466388, "xushu": 1112541289, "huangzhong": 135082822, "weiyan": 221950492,
     "zhanglu": 2028102829, "kongrong": 1073328042,
+    "dingyuan": 768361176, "liru": 137225327, "guosi": 1158811766, "zhangmiao": 1782655956, "baoxin": 446857246, "hanfu": 902,
 }
 
 

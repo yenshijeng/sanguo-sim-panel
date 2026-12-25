@@ -1,6 +1,6 @@
 # sanguo-sim-panel
 
-LunaTalk「三國立志傳：亂世不保底」三欄全接管面板（第一階段：個人生涯、仕官、帶兵、合戰）。從修仙面板改寫而來，所有數值由面板計算，AI 只負責敘事。
+LunaTalk「三國立志傳V1.2：亂世不保底」三欄全接管面板（第一階段：個人生涯、仕官、帶兵、合戰）。從修仙面板改寫而來，所有數值由面板計算，AI 只負責敘事。
 
 - `index.html`：面板本體（GitHub Pages：https://yenshijeng.github.io/sanguo-sim-panel/）。直接開網址會進入**展示模式**，可以先看版面與創角。
 - `loader/loader.js`：放進角色卡版面規則的載入器原始碼（掛載點 `[[SZ_PANEL]]`，狀態區塊 `[[SZS]]`，事件區塊 ```` ```szs ````，協定 `lizhi/v1`）。

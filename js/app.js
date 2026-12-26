@@ -2,7 +2,9 @@
 (function () {
   var E = XX.engine, ST = XX.store;
   var DEMO = window.parent === window || /[?&]demo=1/.test(location.search);
-  var TAIL = '\n（以上是面板狀態，以此為準；時空列照抄時間與地點。這回合只要有收支錢、得失物品、換地點、新人物登場、時間經過、立功、受傷，就要在正文後輸出 szs 區塊；同一回合有幾件事就依序列幾個事件，不要只記一件；有人物死亡，npc 事件一定要加 gone；已登記的人物有了新名字，npc 事件用新名字並加 was 寫舊名；立功送 merit，傳出名聲送 fame，行善或作惡送 virtue，人物態度明顯改變送 favor；有人招攬、授官、舉薦玩家送 offer，不要直接寫玩家就任；玩家得到兵馬送 troops；玩家換裝或外貌改變送 me，附英文 look 與中文 zh；演義大事的前提被玩家改變時送 lore，名稱寫「某事前提已破」。）';
+  /* 玩家瀏覽器是簡中（zh-CN、zh-SG、zh-Hans）就預設簡體，其餘繁體；玩家自己打字後以打字的語言為準 */
+  var UILANG = (function () { var l = (navigator.languages && navigator.languages[0]) || navigator.language || ''; return /^zh-(cn|sg|hans)/i.test(l) ? '簡體中文' : '繁體中文'; })();
+  var TAIL = '\n（以上是面板狀態，以此為準；時空列照抄時間與地點。這回合只要有收支錢、得失物品、換地點、新人物登場、時間經過、立功、受傷，就要在正文後輸出 szs 區塊；同一回合有幾件事就依序列幾個事件，不要只記一件；有人物死亡，npc 事件一定要加 gone；已登記的人物有了新名字，npc 事件用新名字並加 was 寫舊名；立功送 merit，傳出名聲送 fame，行善或作惡送 virtue，人物態度明顯改變送 favor；有人招攬、授官、舉薦玩家送 offer，不要直接寫玩家就任；玩家得到兵馬送 troops；玩家換裝或外貌改變送 me，附英文 look 與中文 zh；演義大事的前提被玩家改變時送 lore，名稱寫「某事前提已破」。語言：正文、對白、按鈕一律用玩家自己打字所用的語言與字體（玩家寫簡體就全用簡體，寫繁體就全用繁體），玩家還沒自己打過字時用' + UILANG + '；面板送來的訊息固定是繁體，不算玩家的語言；不得夾雜英文或其他語言的詞（szs 的 look 照舊寫英文）。）';
   var S = null, conv = '', userCnt = 0, busy = false, hist = [], itemTab = '兵器', turn = 0, recent = {};
   var $ = function (id) { return document.getElementById(id); };
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }

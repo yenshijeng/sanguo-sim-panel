@@ -337,7 +337,7 @@
 
     var foeNow = S.foe && S.troops > 0 && E.absNow(S) - S.foe.at <= 2 ? S.foe : null;
     $('pendBox').hidden = !S.pending.length && !foeNow;
-    $('pending').innerHTML = (foeNow ? '<li><b>⚔ 兩軍對峙：' + esc(foeNow.name) + '</b><br><small>約 ' + foeNow.n + ' 人・' + esc(XX.FOES[foeNow.q][0]) + (foeNow.light ? '・輕騎' : '') + (foeNow.lead ? '，' + esc(foeNow.lead) + '率領' : '') + '。要開戰就按出征，由面板判定勝負、傷亡與功績。</small>' +
+    $('pending').innerHTML = (foeNow ? '<li><b>⚔ 兩軍對峙：' + esc(foeNow.name) + '</b><br><small>' + (foeNow.all ? '整個戰場約 ' + foeNow.all + ' 人，你這一部對上' : '') + '約 ' + foeNow.n + ' 人・' + esc(XX.FOES[foeNow.q][0]) + (foeNow.light ? '・輕騎' : '') + (foeNow.lead ? '，' + esc(foeNow.lead) + '率領' : '') + '。要開戰就按出征，由面板判定勝負、傷亡與功績。</small>' +
       '<div class="pb"><button data-foe="go">出征</button><button data-foe="no">不打</button></div></li>' : '') + S.pending.map(function (p, i) {
       var e = p.e, t, sub, yes = '收下', no = '不收';
       if (p.kind === 'offer') {
@@ -1669,18 +1669,19 @@
     if (S.troops < 1) return modal('<h3>⚔ 出征</h3><p>手下沒有兵馬。兵馬靠授官、招募、收編而來：劇情裡帶到兵，面板「待收下」按收編才算。</p><p class="small">單挑、小衝突不必出征，直接在劇情裡寫。</p>');
     if (S.hurt === '瀕死') return modal('<h3>⚔ 出征</h3><p>傷勢瀕死，上不了戰場。先養傷。</p>');
     var wars = E.warsOpen(S), here = E.cityOf(S.place);
-    /* 敵情照劇情（AI 的 foe 事件，兩個月內有效）；劇情沒給就當作與我兵力相當的尋常敵軍。玩家不能自己改兵數與成色 */
+    /* 敵情照劇情（AI 的 foe 事件，兩個月內有效，n 是玩家這一部要面對的敵軍，all 是整個戰場）；劇情沒給就不能打「其他戰事」，先【打探敵情】。玩家不能自己改敵軍兵數與成色，只能選自己帶多少兵 */
     var sf = S.foe && E.absNow(S) - S.foe.at <= 2 ? S.foe : null;
-    var st = { war: (wars.filter(function (w) { return w.near; })[0] || {}).id || '', side: 0, foeName: sf ? sf.name : E.absNow(S) < 184 * 12 + 2 ? '山賊' : E.absNow(S) < 185 * 12 + 1 ? '黃巾賊眾' : '賊眾', foeLead: sf ? sf.lead : '', foeN: sf ? sf.n : S.troops, foeQ: sf ? sf.q : 1, t: '', tac: 'front' };
+    var st = { war: (wars.filter(function (w) { return w.near; })[0] || {}).id || '', side: 0, foeName: sf ? sf.name : E.absNow(S) < 184 * 12 + 2 ? '山賊' : E.absNow(S) < 185 * 12 + 1 ? '黃巾賊眾' : '賊眾', foeLead: sf ? sf.lead : '', foeN: sf ? sf.n : 0, foeQ: sf ? sf.q : 1, t: '', tac: 'front', take: S.troops };
     function opt() {
-      var o = { tac: st.tac, where: S.place || '' };
+      var o = { tac: st.tac, where: S.place || '', take: st.take };
       if (st.war) { o.war = st.war; o.side = st.side; var w = XX.WARS[st.war]; o.t = st.t || w.t; o.where = (E.cityById(w.city) || {}).n || o.where; }
       else { var q = XX.FOES[st.foeQ]; o.foe = { name: st.foeName || '敵軍', lead: st.foeLead || '', n: Math.max(1, st.foeN | 0), tong: q[1], wu: q[2], light: !!(sf && sf.light) }; o.t = st.t || (here ? here.t : '平原'); }
       return o;
     }
     function draw() {
       var o = opt(), pl = E.battlePlan(S, o), w = st.war ? XX.WARS[st.war] : null, ow = wars.filter(function (x) { return x.id === st.war; })[0];
-      var h = '<h3>⚔ 出征</h3><p class="small">率兵 ' + S.troops + ' 人（統率 ' + S.player.stats['統率'] + '、武力 ' + S.player.stats['武力'] + '、士氣 ' + pl.morale +
+      var noFoe = !st.war && !sf;
+      var h = '<h3>⚔ 出征</h3><p class="small">手下 ' + S.troops + ' 人（統率 ' + S.player.stats['統率'] + '、武力 ' + S.player.stats['武力'] + '、士氣 ' + pl.morale +
         (S.player.trait && S.player.trait !== '無' ? '、特技' + esc(S.player.trait) : '') + '）。勝負、傷亡、功績由面板判定，AI 只負責演出。什麼時候用：劇情寫到兩軍對峙（右欄會出現「兩軍對峙」卡），或演義大戰正在開打。小打小鬧、單挑直接在劇情裡寫就好。演義大戰會花一個月；其他戰事看雙方兵力，百人以下一兩日，千人以上一個月；兵力差三倍以上會快很多。</p>';
       if (wars.length) {
         h += '<div class="fld"><label>戰事</label><div class="chips col">' + wars.map(function (x) {
@@ -1693,11 +1694,24 @@
           return chip('bside', i, st.side === i, esc(sd[0]) + ' <small>主將' + esc(sd[1]) + '・約 ' + sd[2] + ' 人</small>');
         }).join('') + '</div><p class="small">大局勝負由面板擲骰（我方大局勝算約 ' + Math.round(pl.war.p * 100) + '%；你的兵馬佔我方越多，越能左右戰局）。結果與演義相同就照常發生，偏離演義則前提已破，之後依新局勢推演。你這一部迎戰' + esc(pl.foe.lead) + '（約 ' + pl.foe.n + ' 人）。</p></div>';
         if (ow && !ow.near) h += '<p class="red">離戰場路程' + E.daysText(ow.days) + '，趕不上。先動身前往' + esc((E.cityById(w.city) || {}).n || '') + '。</p>';
+      } else if (noFoe) {
+        /* 劇情沒報敵情：不猜兵數，先打探 */
+        h += '<div class="fld"><label>敵軍</label><p class="red">劇情還沒報出敵情，不知道要打多少人。</p><p class="small">按「打探敵情」派探馬去打探你這一部要面對的敵軍（兵數、成色、主將），AI 回報之後再按出征。</p></div>' +
+          '<div class="nav"><button class="btn" data-a="close">再想想</button><button class="btn pri" id="bScout">打探敵情</button></div>';
+        modal(h);
+        $('mBody').onclick = function (e) { var g = e.target.closest('[data-bwar]'); if (g) { st.war = g.dataset.bwar; st.side = 0; st.t = ''; draw(); } };
+        $('bScout').onclick = function () { closeModal(); $('mBody').onclick = null; sendText('【打探敵情】派探馬打探我這一部要面對的敵軍：兵數、成色、主將，若是大戰也打聽整個戰場的兵力。'); };
+        return;
       } else {
         var fq = XX.FOES[st.foeQ];
         h += '<div class="fld"><label>敵軍</label><p><b>' + esc(st.foeName) + '</b>' + (st.foeLead ? '（' + esc(st.foeLead) + '）' : '') + '　約 ' + st.foeN + ' 人・' + esc(fq[0]) + ' <small>統' + fq[1] + '・武' + fq[2] + '</small></p>' +
-          '<p class="small">' + (sf ? '敵情照劇情寫的。' : '劇情還沒寫出敵情，先當作與你兵力相當的尋常敵軍。想打別的仗，先在劇情裡寫到兩軍對峙，AI 會報上敵情。') + '</p></div>';
+          (sf.all ? '<p class="small">整個戰場約 ' + sf.all + ' 人，你這一部對上約 ' + sf.n + ' 人。</p>' : '') + '<p class="small">敵情照劇情寫的。</p></div>';
       }
+      /* 帶多少兵：全軍、一半、三分之一或自己填；留下的兵不折損 */
+      var tk = Math.min(st.take, S.troops), half = Math.max(1, Math.round(S.troops / 2)), third = Math.max(1, Math.round(S.troops / 3));
+      h += '<div class="fld"><label>帶兵 <small>（這次帶 ' + tk + ' 人' + (tk < S.troops ? '，留下 ' + (S.troops - tk) + ' 人不參戰' : '') + '）</small></label><div class="chips">' +
+        chip('btk', S.troops, tk === S.troops, '全軍 ' + S.troops) + (S.troops >= 2 ? chip('btk', half, tk === half && tk !== S.troops, '一半 ' + half) : '') + (S.troops >= 3 ? chip('btk', third, tk === third && tk !== half, '三分之一 ' + third) : '') +
+        '<input id="bTake" type="number" min="1" max="' + S.troops + '" value="' + tk + '" style="width:6em"> 人</div></div>';
       var bc = w ? E.cityById(w.city) : here;
       h += '<div class="fld"><label>地形' + (bc ? ' <small>（' + (w ? '戰場在' : '') + esc(bc.n) + '一帶，' + esc(w ? w.t : bc.t) + '）</small>' : '') + '</label><div class="chips">' +
         XX.TERRAINS.map(function (t) { return chip('bt', t, pl.t === t, esc(t)); }).join('') + '</div></div>';
@@ -1715,7 +1729,9 @@
         else if ((g = e.target.closest('[data-bq]'))) { st.foeQ = +g.dataset.bq; draw(); }
         else if ((g = e.target.closest('[data-bt]'))) { st.t = g.dataset.bt; draw(); }
         else if ((g = e.target.closest('[data-btac]'))) { st.tac = g.dataset.btac; draw(); }
+        else if ((g = e.target.closest('[data-btk]'))) { st.take = +g.dataset.btk; draw(); }
       };
+      $('bTake').onchange = function () { var v = Math.round(+this.value || 0); st.take = Math.max(1, Math.min(S.troops, v || S.troops)); draw(); };
       $('bGo').onclick = go;
     }
     function go() {
@@ -1725,7 +1741,7 @@
       toast(r.grade + (m ? '；大局' + (m.won ? m.me.name : m.them.name) + '得勝' : ''));
       if (window.SGMusic) SGMusic.battle(!!(r.died || r.hurt === '重傷' || r.hurt === '瀕死' || m));
       act('【出征】' + (m ? '參加「' + m.name + '」，' : '') + '迎戰' + r.foe.name + '（約' + r.foe.n + '人），' + r.grade + (m ? '；大局' + (m.won ? m.me.name : m.them.name) + '得勝' : '') + '。' +
-        (r.loss ? '折損' + r.loss + '人，剩' + r.left + '人。' : r.gone ? '' : '沒有折損。') + (r.hurt ? '我' + r.hurt + '。' : '') + (r.died ? '我戰死沙場。' : '') + SEP + (m ? '參加「' + m.name + '」，加入' + m.me.name + '（主將' + m.me.lead + '），' : '') + '在' + (r.where || '戰場') + '（' + String(r.t).replace(/（(.+?)）/, '・$1') + '）歷時' + r.dur + '，率兵' + r.n + '人迎戰' + r.foe.name +
+        (r.loss ? '折損' + r.loss + '人，剩' + r.left + '人。' : r.gone ? '' : '沒有折損。') + (r.hurt ? '我' + r.hurt + '。' : '') + (r.died ? '我戰死沙場。' : '') + SEP + (m ? '參加「' + m.name + '」，加入' + m.me.name + '（主將' + m.me.lead + '），' : '') + '我帶' + r.n + '人出征' + (r.left + r.loss > r.n ? '（另有' + (r.left + r.loss - r.n) + '人留守，沒有參戰）' : '') + '，' + '在' + (r.where || '戰場') + '（' + String(r.t).replace(/（(.+?)）/, '・$1') + '）歷時' + r.dur + '，率兵' + r.n + '人迎戰' + r.foe.name +
         '（約' + r.foe.n + '人' + (r.foe.lead ? '，' + r.foe.lead : '') + '），採' + tac + '。面板判定：' + r.grade + (m ? '；大局' + (m.won ? m.me.name : m.them.name) + '得勝' : '') +
         (r.gone ? '（兵力懸殊，沒有打起來）' : '') + '。我軍折損' + r.loss + '人（剩' + r.left + '），敵軍折損約' + r.foeLoss + '人' + (r.fled ? '，其餘約' + r.fled + '人仗著馬快逃走了（沒有全殲，之後可能回去報信）' : '') + '；功績+' + r.merit + (r.fame ? '，名望' + (r.fame > 0 ? '+' : '') + r.fame : '') + '，士氣' + r.morale[0] + '→' + r.morale[1] +
         (r.exps.length ? '，' + r.exps.join('、') : '') + (r.hurt ? '；我' + r.hurt : '') + (r.died ? '；我戰死沙場' : '') + '。' +

@@ -151,6 +151,18 @@ t('兵力折損也要玩家確認：確認才扣，按沒有不扣', function ()
   assert.strictEqual(s.troops, 0);
   var n = s.pending.length; E.apply(s, [{ type: 'troops', n: -3 }]); assert.strictEqual(s.pending.length, n);
 });
+t('出征：只帶一部分兵，留下的不折損；foe 事件可報整個戰場的兵力', function () {
+  for (var i = 0; i < 30; i++) {
+    var s = fresh(); s.troops = 3000; s.money = 100000;
+    var r = E.battle(s, { foe: { name: '黃巾守門賊', n: 500, tong: 45, wu: 45 }, take: 500, tac: 'charge' });
+    assert.strictEqual(r.n, 500); assert.ok(r.loss <= 500); assert.strictEqual(s.troops, 3000 - r.loss); assert.ok(s.troops >= 2500);
+  }
+  var s2 = fresh(); s2.troops = 3000;
+  assert.strictEqual(E.battlePlan(s2, { foe: { name: 'a', n: 500, tong: 45, wu: 45 }, take: 99999 }).n, 3000);   /* 帶超過手下就是全軍 */
+  assert.ok(E.battlePlan(s2, { foe: { name: 'a', n: 500, tong: 45, wu: 45 }, take: 300 }).p < E.battlePlan(s2, { foe: { name: 'a', n: 500, tong: 45, wu: 45 } }).p);
+  E.apply(s2, [{ type: 'foe', name: '廣宗黃巾', n: 800, all: 150000, q: '尋常' }]); assert.ok(s2.foe.n === 800 && s2.foe.all === 150000);
+  E.apply(s2, [{ type: 'foe', name: '山賊', n: 300, all: 100 }]); assert.ok(s2.foe.n === 300 && !s2.foe.all);   /* all 比 n 小就不算 */
+});
 t('出征：沒兵不能打', function () { var s = fresh(); s.troops = 0; assert.strictEqual(E.battle(s, { foe: { name: '賊', n: 100, tong: 40, wu: 40 } }), null); });
 t('出征：自訂戰事會算傷亡、功績、士氣，時間過一個月', function () {
   var s = fresh(); s.troops = 500; s.money = 100000; var m0 = s.time.month;

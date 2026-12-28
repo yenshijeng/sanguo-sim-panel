@@ -425,7 +425,7 @@ XX.engine = (function () {
     } else if (s.hurt === '無') s.hurtMo = 0;
     for (var y = y0; y < t.year && !s.dead; y++) ageYear(s);
     var mos = t.year * 12 + t.month - before, sal = Math.round(((XX.SALARY || [])[s.rank] || 0) * (traitFx(s).sal || 1));
-    if (mos > 0 && sal && s.office && !s.dead && !s.noSal && !XX.NOSAL.test(s.office)) { s.money += sal * mos; log(s, '俸祿+' + sal * mos + '錢（' + s.office + '，' + mos + '個月）。'); }
+    if (mos > 0 && sal && s.office && !s.dead && !s.noSal && !s.noPay && !XX.NOSAL.test(s.office)) { s.money += sal * mos; log(s, '俸祿+' + sal * mos + '錢（' + s.office + '，' + mos + '個月）。'); }
     /* 軍餉：每月扣；發不出來就掉士氣、逃兵 */
     var paid = 0, desert = 0;
     for (var q = 0; q < mos && !s.dead && s.troops > 0; q++) {
@@ -436,6 +436,19 @@ XX.engine = (function () {
     if (paid || desert) log(s, '軍餉-' + paid + '錢' + (desert ? '，發不出餉，逃了' + desert + '人，剩' + s.troops + '，士氣跌到' + morale(s) : '') + '。');
     if (desert) addFix(s, '玩家的軍餉發不出來，部下逃了' + desert + '人、剩' + s.troops + '人，士氣低落；請在劇情裡交代，錢的數字照面板');
     return fired;
+  }
+  /* 手動校正時間：只能往後調；期間的天下大事照常發生，傷勢照常好轉、照常變老，軍餉照扣，但不發俸祿、不算研習成長（免得拿來刷） */
+  function fixTime(s, unit, n) {
+    n = Math.floor(Number(n) || 0);
+    var max = { shi: 11, day: 29, month: 12 }[unit];
+    if (!max || n < 1) return null;
+    n = Math.min(n, max);
+    var from = timeLabel(s), f;
+    s.noPay = 1;
+    try { f = advance(s, unit, n); } finally { delete s.noPay; }
+    log(s, '（手動修正）時間：' + from + '→' + timeLabel(s) + '。');
+    addFix(s, '玩家手動把時間往後校正為' + timeLabel(s) + (f.length ? '，期間發生了：' + f.map(function (x) { return x.name; }).join('、') : '') + '；時空列照面板的時間寫，劇情從這個時間接著寫');
+    return f;
   }
   /* 每月軍餉（自己要出的部分）：沒有官職養私兵，每兵 15 錢；有官職大部分由公家出，自己貼 15×√兵數 */
   function troopPay(s) {
@@ -1336,7 +1349,7 @@ XX.engine = (function () {
     needMerit: needMerit, canPromote: canPromote, cashCap: cashCap, troopCap: troopCap, meritCap: meritCap, npcAge: npcAge,
     rollStats: rollStats, create: create, migrate: migrate, apply: apply, resolvePending: resolvePending,
     canStudy: canStudy, teacher: teacher, studyRate: studyRate, study: study, upkeep: upkeep, seclude: seclude,
-    promoParts: promoParts, promote: promote, deathP: deathP, advance: advance,
+    promoParts: promoParts, promote: promote, deathP: deathP, advance: advance, fixTime: fixTime,
     cityById: cityById, cityOf: cityOf, absNow: absNow, zhouOf: zhouOf, cityLabel: cityLabel, route: route, ownersAt: ownersAt,
     syncScan: syncScan, parseCn: parseCn,
     advStats: advStats, potAdd: potAdd, orgGood: orgGood, troopPay: troopPay, giftCost: giftCost, duelPlan: duelPlan, duel: duel, duelWu: duelWu,

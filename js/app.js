@@ -498,6 +498,26 @@
       };
     }
   });
+  /* 時間校正：AI 正文寫了時間經過卻沒送 time 時，玩家自己把時間往後調 */
+  $('tTime').addEventListener('click', function () {
+    if (!S || S.dead) return;
+    var pre = [['shi', 1, '一個時辰'], ['shi', 6, '半日'], ['day', 1, '一日'], ['day', 3, '三日'], ['day', 10, '一旬'], ['month', 1, '一個月']];
+    modal('<h3>⏳ 校正時間</h3><p class="small">劇情裡已經過了一段時間，上方的時間卻沒跟上時用。只能往後調：期間的天下大事照常發生，傷勢照常好轉，軍餉照扣；不發俸祿、不算研習進度。想退回過去，請用平台的「回溯」。</p>' +
+      '<p>現在：' + esc(E.timeLabel(S)) + '</p>' +
+      '<div class="fld"><label>往後調</label><div class="chips">' + pre.map(function (c) { return chip('tfx', c[0] + ':' + c[1], false, c[2]); }).join('') + '</div></div>' +
+      '<div class="fld"><label>或自己填</label><input id="tfN" type="number" min="1" max="29" value="1" style="width:6em"> <select id="tfU" style="width:auto"><option value="shi">時辰（最多 11）</option><option value="day" selected>日（最多 29）</option><option value="month">月（最多 12）</option></select></div>' +
+      '<div class="nav"><button class="btn" data-a="close">取消</button><button class="btn pri" id="tfGo">往後調</button></div>');
+    $('mBody').querySelectorAll('[data-tfx]').forEach(function (b) { b.onclick = function () {
+      var p = b.dataset.tfx.split(':'); $('tfU').value = p[0]; $('tfN').value = p[1];
+      $('mBody').querySelectorAll('[data-tfx]').forEach(function (x) { x.classList.toggle('on', x === b); });
+    }; });
+    $('tfGo').onclick = function () {
+      var from = E.timeLabel(S), f = E.fixTime(S, $('tfU').value, $('tfN').value);
+      if (!f) { toast('請填 1 以上的數字'); return; }
+      save(); render(); closeModal();
+      toast('時間：' + from + ' → ' + E.timeLabel(S) + (f.length ? '；期間發生了' + f.map(function (x) { return x.name; }).join('、') : ''));
+    };
+  });
   /* 技藝：點開看說明與熟練度，可以放下；下回合告訴 AI */
   /* 外表：玩家自己改中文描述，下回合請 AI 送 me 事件補英文外貌（立繪跟著重畫） */
   $('meLook').addEventListener('click', function () {

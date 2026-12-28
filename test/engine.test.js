@@ -163,6 +163,15 @@ t('出征：只帶一部分兵，留下的不折損；foe 事件可報整個戰�
   E.apply(s2, [{ type: 'foe', name: '廣宗黃巾', n: 800, all: 150000, q: '尋常' }]); assert.ok(s2.foe.n === 800 && s2.foe.all === 150000);
   E.apply(s2, [{ type: 'foe', name: '山賊', n: 300, all: 100 }]); assert.ok(s2.foe.n === 300 && !s2.foe.all);   /* all 比 n 小就不算 */
 });
+t('手動校正時間：只能往後、照常觸發大事、不發俸祿、上限有效', function () {
+  var s = fresh(); s.office = '縣令'; s.rank = 5; var m0 = s.money, y0 = s.time.year * 12 + s.time.month;
+  assert.strictEqual(E.fixTime(s, 'day', 0), null); assert.strictEqual(E.fixTime(s, 'day', -3), null); assert.strictEqual(E.fixTime(s, 'year', 1), null);
+  var f = E.fixTime(s, 'month', 99);
+  assert.strictEqual(s.time.year * 12 + s.time.month, y0 + 12);
+  assert.ok(f.length > 0); assert.ok(s.money <= m0); assert.ok(!s.noPay);
+  assert.ok(/手動修正/.test(JSON.stringify(s.log))); assert.ok(/往後校正/.test(s.fix));
+  var s2 = fresh(); s2.office = '縣令'; s2.rank = 5; var n0 = s2.money; E.advance(s2, 'month', 2); assert.ok(s2.money > n0);
+});
 t('出征：沒兵不能打', function () { var s = fresh(); s.troops = 0; assert.strictEqual(E.battle(s, { foe: { name: '賊', n: 100, tong: 40, wu: 40 } }), null); });
 t('出征：自訂戰事會算傷亡、功績、士氣，時間過一個月', function () {
   var s = fresh(); s.troops = 500; s.money = 100000; var m0 = s.time.month;

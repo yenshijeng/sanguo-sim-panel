@@ -14,9 +14,9 @@
   function post(m) { if (DEMO) return demoHandle(m); try { parent.postMessage(Object.assign({ lt: 1 }, m), '*'); } catch (e) {} }
   window.addEventListener('message', function (e) {
     var d = e.data; if (!d || d.lt !== 1) return;
-    if (d.t === 'hist') { hist = d.items || []; renderStream(); setBusy(!!d.busy); if (!d.busy) fmtCheck(); }
+    if (d.t === 'hist') { hist = d.items || []; histTag = { cv: d.cv, ft: d.ft }; renderStream(); setBusy(!!d.busy); if (!d.busy) fmtCheck(); }
     else if (d.t === 'busy') setBusy(!!d.on);
-    else if (d.t === 'conv') { curRv = d.rv | 0; onConv(d.id || '', d.u | 0, d.run || '', d.bak || '', d.role || '', d.cloud || ''); }
+    else if (d.t === 'conv') { curRv = d.rv | 0; curFt = d.ft || ''; onConv(d.id || '', d.u | 0, d.run || '', d.bak || '', d.role || '', d.cloud || ''); }
     else if (d.t === 'events') onEvents(d);
     else if (d.t === 'story') onStory(d);
     else if (d.t === 'tl') { if (S && d.conv === conv) RW.timeline(d); }
@@ -78,14 +78,20 @@
   /* run：同一個對話裡「重新開始」後，開場白前一則訊息的雜湊（第一輪是空字串）。
    * 存檔的 runSig 跟它不同 → 這是新的一輪，舊角色備份後重新創角 */
   var curRun = ''; var curRv = 0;
+  /* 換對話時畫面先換、存檔晚一兩秒才換：載入器送來的內容要核對是不是手上這份存檔的，才能寫入。
+   * rawConv＝平台的原始對話編號；curFt＝開場白後第一則玩家訊息；convPend＝正在讀新對話的存檔。舊載入器沒有 cv，照舊放行 */
+  var rawConv = '', curFt = '', histTag = {}, convPend = 0;
+  function mineMsg(d) { return !!S && !convPend && (d.cv === undefined || ((!d.cv || d.cv === rawConv) && (!d.ft || !curFt || d.ft === curFt))); }
   function onConv(id, u, run, bakCode, role, hostCode) {
     var same = !!S && id === conv, mine = S;
     cloudHost(hostCode);
     if (id !== conv || (role || '') !== curRole) cloudSwitch();
     curRole = role || '';
-    conv = id; userCnt = u; curRun = run || '';
+    conv = id; rawConv = id; userCnt = u; curRun = run || '';
     RW.load(); loadAct();
+    var seq = ++onConv.seq; convPend = 1;
     ST.get(key()).then(function (s) {
+      if (seq === onConv.seq) convPend = 0;
       /* 儲存空間讀不到，但面板手上就是這個對話的角色：照用 */
       if (!s && same && S === mine) { s = JSON.parse(JSON.stringify(S)); ST.set(key(), s); }
       /* 再不行就用 LunaTalk 頁面裡的備份 */
@@ -106,12 +112,13 @@
       }
       if (s && u > (s.uSeen | 0)) { s.uSeen = u; ST.set(key(), s); }
       if (s && s.runSig === undefined) { s.runSig = curRun; ST.set(key(), s); }   /* 舊存檔：認定是目前這一輪 */
-      if (s) { S = E.migrate(s); XX.img.retryFailed(S); render(); arm(); XX.img.sync(S); checkEnd(); cloudCheck(); return; }
+      if (s) { S = E.migrate(s); XX.img.retryFailed(S); render(); arm(); XX.img.sync(S); checkEnd(); cloudCheck(); if (!busy) fmtCheck(); return; }   /* 空檔期間被擋掉的格式提醒補做；帳目與劇情核對由載入器重送 */
       S = null; render(); arm();
       if (u === 0) openCreate(); else openNoSave();
     });
   }
 
+  onConv.seq = 0;
   var wipeT = 0;
   function askWipe() {
     var nm = S.player.name;
@@ -137,7 +144,7 @@
   }
 
   function onEvents(d) {
-    if (!S) { post({ t: 'ingested', id: d.id, status: 'later' }); return; }
+    if (!S || !mineMsg(d)) { post({ t: 'ingested', id: d.id, status: 'later' }); return; }
     var txt = String(d.text || '').replace(/^\s*```\w*\s*/, '').replace(/```\s*$/, '');
     var j = null;
     try { j = JSON.parse(txt); } catch (e) {
@@ -166,6 +173,7 @@
   /* AI 這回合沒送任何事件：照樣拿正文和面板對帳（同一則只比一次） */
   function onStory(d) {
     if (!S || !d.id || (S.evd || []).indexOf(d.id) >= 0) return;
+    if (!mineMsg(d)) { post({ t: 'ingested', id: d.id, status: 'later' }); return; }   /* 載入器收到 later 會再送 */
     S.evd = (S.evd || []).concat(d.id).slice(-40); replied();
     if (E.syncScan(S, d.story, S.block || [])) toast('劇情與面板有出入，請看右欄');
     save(); render();
@@ -211,7 +219,7 @@
   /* ---------- 劇情串流 ---------- */
   /* 格式飄掉：最新一則 AI 回覆完全沒有 hc- 標籤（純文字），下回合在「上回合更正」提醒 AI 恢復卡片格式；同一則只提醒一次 */
   function fmtCheck() {
-    if (!S || !hist.length) return;
+    if (!S || !mineMsg(histTag) || !hist.length) return;
     var last = hist[hist.length - 1];
     if (!last || last.r !== 'a' || !last.nf) return;
     var sig = String((last.b || []).map(function (b) { return b.t || ''; }).join('|').length) + ':' + ((last.b && last.b[0] && last.b[0].t) || '').slice(0, 30);

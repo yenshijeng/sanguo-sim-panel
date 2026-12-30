@@ -118,15 +118,15 @@ if(bad)n.push('上回合有'+bad+'段的 class 少了結尾引號（寫成 <p cl
 var st=m.querySelector('[data-sznote]');if(st)n.push(st.getAttribute('data-sznote'));return n}
 function scan(){if(!ready||mpage()||!atEnd())return;try{fixAttr()}catch(e){}try{fixDate()}catch(e){}try{fixRaw()}catch(e){}try{storyScan()}catch(e){}
 var nodes=[].slice.call(document.querySelectorAll('pre code,.sz-ev')).filter(function(c){return !root.contains(c)});
-var w=welc(),W=w.el,F=evFrom(w.all);
+var w=welc(),W=w.el,F=evFrom(w.all),tg=null;
 nodes.forEach(function(c){var t=c.textContent||'';if(t.indexOf(OPN)>=0)return;if(!RX.test(t)&&!((' '+(c.className||'')+' ').indexOf(' language-szs ')>=0&&/"type"\s*:/.test(t)))return;
 var mm=c.closest('.message-item,[data-lt="message"]');if(mm&&isUser(mm))return;if(mm&&before(mm,W))return;if(mm&&w.all.indexOf(mm)<=F)return;
-var x=evInfo(c,mm),k=x.k,ko=evKeyOld(c,mm);if(seen[ko]&&!seen[k]){mark(k);sigPut(x)}if(seen[k]||wait[k])return;wait[k]=1;sigPut(x);send({t:'events',id:k,alt:ko,text:t,pu:mm?puOf(mm,w.all):'',story:mm?storyOf(mm):''})})}
+var x=evInfo(c,mm),k=x.k,ko=evKeyOld(c,mm);if(seen[ko]&&!seen[k]){mark(k);sigPut(x)}if(seen[k]||wait[k])return;wait[k]=1;sigPut(x);tg=tg||tagW(w);send({t:'events',cv:tg.cv,ft:tg.ft,id:k,alt:ko,text:t,pu:mm?puOf(mm,w.all):'',story:mm?storyOf(mm):''})})}
 /* 最新一則 AI 回覆沒有事件區塊（AI 忘了送）：生成完後單獨把正文交給面板對帳；同一則只送一次 */
 var lastSt='';
 function storyScan(){if(waiting||!ready||mpage())return;var w=welc(),all=w.all,m=all[all.length-1];if(!m||isUser(m)||before(m,w.el))return;
 if([].some.call(m.querySelectorAll('pre code,.sz-ev'),function(c){return RX.test(c.textContent||'')}))return;
-var t=storyOf(m);if(!t)return;var k='st:'+djb(t.slice(0,400))+':'+t.length;if(k===lastSt)return;lastSt=k;send({t:'story',id:k,story:t})}
+var t=storyOf(m);if(!t)return;var k='st:'+djb(t.slice(0,400))+':'+t.length;if(k===lastSt)return;lastSt=k;var tg=tagW(w);send({t:'story',cv:tg.cv,ft:tg.ft,id:k,story:t})}
 /* 這則回覆的正文（不含按鈕）：面板拿來比對劇情與兵數、傷勢 */
 function storyOf(m){try{return parseMsg(m).filter(function(b){return b.k!=='btn'&&b.t}).map(function(b){return b.t}).join('\n').slice(-8000)}catch(e){return ''}}
 var tlSig='',tlN=0,tlSent='',cvId='';function tlScan(){if(!ready||mpage()||waiting||!atEnd())return;var w=welc(),all=(w.i>0?w.all.slice(w.i):w.all).slice(-60),list=[];
@@ -164,8 +164,8 @@ function userText(m){var t=vtxt(bodyEl(m)),i=t.indexOf(OPN);if(i>=0)t=t.slice(0,
 function histScan(){if(!ready||mpage())return;
 var w=welc(),all=w.i>0?w.all.slice(w.i):w.all;
 var items=[];all.slice(-40).forEach(function(m){if(isUser(m)){var t=userText(m);if(t)items.push({r:'u',t:t})}else{var b=parseMsg(m);if(b.length){var it={r:'a',b:b},bb=bodyEl(m);if(!bb.querySelector('[class*="hc-"],hc-btn,hc-collapse,hc-form'))it.nf=1;items.push(it)}}});
-var sig=djb(JSON.stringify(items))+':'+items.length;
-if(sig!==histSig){histSig=sig;send({t:'hist',items:items,busy:waiting})}}
+var tg=tagW(w),sig=djb(JSON.stringify(items))+':'+items.length+':'+tg.cv;
+if(sig!==histSig){histSig=sig;send({t:'hist',items:items,busy:waiting,cv:tg.cv,ft:tg.ft})}}
 /* 對話 ID：沿用 v1.3 */
 function cvWalkV(vn,d,o){if(!vn||d>400||typeof vn!=='object')return;if(vn.component){cvWalkI(vn.component,d+1,o);return}if(vn.suspense&&vn.suspense.activeBranch)cvWalkV(vn.suspense.activeBranch,d+1,o);if(Array.isArray(vn.children))for(var i=0;i<vn.children.length;i++)cvWalkV(vn.children[i],d+1,o)}
 /* 手機版（2026-12 起）聊天頁元件沒有名字，只剩記憶面板 MemoryPanel 帶 conversationId：當備用，往上找帶 roleId 的聊天頁來判斷是不是這張卡、有沒有停用 */
@@ -181,7 +181,10 @@ function stickId(id,w,u){var fp=convFp(w);if(!stick||!id){if(id)stick={id:id,fp:
 if(id===stick.id){stick.fp=fp;stick.u=u;return id}
 if(u>0&&fp===stick.fp&&u>=stick.u){stick.u=u;return stick.id}
 stick={id:id,fp:fp,u:u};return id}
-var cvLast=null,cvPrev='',cvN=0,autoK='';function convWatch(force){if(!ready||mpage())return;var ai=msgs('.message-item.is-ai,[data-lt="message"][data-lt-role="ai"]').length;if(!ai)return;var w=welc(),u=(w.i>0?w.all.slice(w.i):w.all).filter(isUser).length,id=stickId(convId(),w,u),k=id+'|'+(u>0?1:0)+'|'+w.run;if(k!==cvPrev){cvPrev=k;cvN=0}cvN++;if(cvN<2)return;if(u===0&&!open&&autoK!==k){autoK=k;setOpen(true)}if(!force&&k===cvLast)return;cvLast=k;cvId=id;send({t:'conv',id:id,u:u,run:w.run,rv:2,bak:bakGet(id),role:ROLE||'',cloud:lg('sz.cloud.code')||lg('sim.cloud.code')||''})}
+/* 換對話時畫面先換、面板的存檔晚一兩秒才換：送給面板的內容附上它屬於哪個對話（cv＝平台的對話編號，ft＝開場白後第一則玩家訊息），面板核對過才寫進存檔 */
+function firstT(w){if(w.i<0)return '';for(var j=w.i+1;j<=w.i+3&&j<w.all.length;j++)if(isUser(w.all[j]))return userText(w.all[j]).slice(0,300);return ''}
+function tagW(w){var u=(w.i>0?w.all.slice(w.i):w.all).filter(isUser).length;return {cv:stickId(convId(),w,u)||'',ft:firstT(w)}}
+var cvLast=null,cvPrev='',cvN=0,autoK='';function convWatch(force){if(!ready||mpage())return;var ai=msgs('.message-item.is-ai,[data-lt="message"][data-lt-role="ai"]').length;if(!ai)return;var w=welc(),u=(w.i>0?w.all.slice(w.i):w.all).filter(isUser).length,id=stickId(convId(),w,u),ft=firstT(w),k=id+'|'+(u>0?1:0)+'|'+w.run+'|'+(ft?djb(ft):'');if(k!==cvPrev){cvPrev=k;cvN=0}cvN++;if(cvN<2)return;if(u===0&&!open&&autoK!==k){autoK=k;setOpen(true)}if(!force&&k===cvLast)return;cvLast=k;cvId=id;send({t:'conv',id:id,ft:ft,u:u,run:w.run,rv:2,bak:bakGet(id),role:ROLE||'',cloud:lg('sz.cloud.code')||lg('sim.cloud.code')||''})}
 function onMsg(e){var d=e.data;if(!d||d.lt!==1||!frame||e.source!==frame.contentWindow)return;
 if(typeof d.t==='string'&&d.t.indexOf('model:')===0){if(window.LTModel)LTModel.handle(d);else send({t:d.t==='model:pick'?'model:res':d.t,ok:false,err:'模型切換模組還沒載入，請稍後再試'});return}
 if(d.t==='hello'){ready=true;failHide();cvLast=null;histSig='';tlSent='';setTimeout(function(){if(window.LTModel)LTModel.handle({t:'model:cur?'})},800);setTimeout(histScan,300);setTimeout(function(){convWatch(true)},1200)}
@@ -190,7 +193,7 @@ else if(d.t==='bak')bakPut(d.conv,d.code);
 else if(d.t==='cloud'){if(d.code)ls('sz.cloud.code',d.code);else try{localStorage.removeItem('sz.cloud.code')}catch(e){}}
 else if(d.t==='fill')send({t:'fillres',s:fill(d.text,d.send,d.keep,d.safe)});
 else if(d.t==='arm'){armed=d.off?null:{obj:d.obj,tail:d.tail,pool:Array.isArray(d.pool)?d.pool:[],lk:Array.isArray(d.lk)?d.lk:[],mx:d.mx|0||6}}
-else if(d.t==='ingested'){delete wait[d.id];if(d.status==='later')return;mark(d.id)}}
+else if(d.t==='ingested'){delete wait[d.id];if(d.status==='later'){if(d.id===lastSt)lastSt='';return}mark(d.id)}}
 window.addEventListener('message',onMsg);
 /* 站內換到另一張卡：新卡的載入片段在舊載入器還在時就跑過了（看到 SZS 就跳過），這裡幫它重跑一次 */
 function rearm(){var n=0,t=setInterval(function(){if(window.SZS||window.XXS||window.SIMP||++n>40){clearInterval(t);return}
@@ -207,7 +210,7 @@ document.body.appendChild(root);ui();if(open)watch();try{netHook()}catch(e){}
 /* 模型切換模組（共用檔，宿主端） */
 function ltmAttach(){if(window.LTModel)LTModel.attach({send:send,hide:function(){setOpen(false)}})}
 if(window.LTModel)ltmAttach();else{var lm=document.createElement('script');lm.src=URL_+'loader/lt-model.js?_='+Math.floor(Date.now()/600000);lm.onload=ltmAttach;document.head.appendChild(lm)}
-window.SZS={ver:'0.3',dispose:dispose};
+window.SZS={ver:'0.4',dispose:dispose};
 try{if(window.luna){
 /* 玩家自己在訊息裡寫出戰果的字眼：附一句本回合提醒，請 AI 不要照單全收 */
 var CLAIM=/攻破|攻下|攻陷|拿下|奪下|擊潰|擊破|大破|大敗|全殲|殲滅|擊退|打退|破城|城破|入城|斬殺|斬了|陣斬|斬於|射殺|射死|殺了|燒了|燒毀|燒掉|大獲全勝|大勝|得勝|獲勝|打贏|擊敗|打敗/;

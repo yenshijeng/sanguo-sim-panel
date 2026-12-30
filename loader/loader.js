@@ -21,7 +21,11 @@ var CSS='#sz-root{position:fixed;z-index:9999;left:0;top:0;width:100%;height:100
 '.sz-fab.sz-spin{animation:szp 1.1s ease-in-out infinite}@keyframes szp{0%,100%{box-shadow:0 0 0 0 rgba(216,180,106,.7)}50%{box-shadow:0 0 0 10px rgba(216,180,106,0)}}'+
 '.sz-fail{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%);width:min(320px,86vw);background:#1a2026;border:1px solid #d8b46a;border-radius:10px;padding:14px;color:#e6e1d6;font:14px/1.6 system-ui,sans-serif;text-align:center}.sz-fail button{margin:8px 4px 0;background:#12161a;border:1px solid #d8b46a;color:#d8b46a;border-radius:8px;padding:6px 14px;font-size:14px;cursor:pointer}'+
 '@media (max-width:700px){#sz-root.sz-min{bottom:calc(90px + env(safe-area-inset-bottom,0px))}}';
-function inputEl(){var a=[].slice.call(document.querySelectorAll('textarea.uni-textarea-textarea'));return a.filter(function(el){return el.offsetParent!==null||el.getClientRects().length>0})[0]||a[0]||null}
+/* 聊天輸入框：評論區的「寫一條評論」也是同一種 textarea，只認和聊天送出鍵同一區的那個；找不到就回 null（改走剪貼簿），絕不填別的框 */
+function isCmt(el){var p=el.parentElement;return /評論|评论/.test((p&&p.textContent)||'')}
+function inputEl(){var b=document.querySelector('[data-lt="send"]'),p=b&&b.parentElement;
+while(p&&p!==document.body){var a=[].slice.call(p.querySelectorAll('textarea.uni-textarea-textarea')).filter(function(el){return !isCmt(el)});if(a.length)return a[0];p=p.parentElement}
+if(b)return null;var c=[].slice.call(document.querySelectorAll('textarea.uni-textarea-textarea')).filter(function(el){return !isCmt(el)});return c.length===1?c[0]:null}
 function ui(){if(!root)return;root.className=open?'':'sz-min';
 if(frame)frame.style.display=open?'block':'none';
 var fab=root.querySelector('.sz-fab'),sec=waiting?Math.floor((Date.now()-wStart)/1000):0;
